@@ -1,14 +1,27 @@
 {
-  "name": "FitCart - Ofertas Supermercados",
+  "name": "FitCart España — Ofertas, 100 Recetas & Gym",
   "short_name": "FitCart",
-  "description": "Comparador automático de ofertas de folletos Lidl y DIA",
-  "start_url": "./",
+  "description": "Ofertas reales de Lidl y DIA, 100 recetas fitness con plan semanal inteligente y registro de gimnasio.",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0f172a",
-  "theme_color": "#10b981",
+  "background_color": "#0b1120",
+  "theme_color": "#0b1120",
+  "lang": "es-ES",
+  "categories": [
+    "health",
+    "fitness",
+    "food",
+    "shopping"
+  ],
   "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
     {
       "src": "./icon-512.png",
       "sizes": "512x512",
