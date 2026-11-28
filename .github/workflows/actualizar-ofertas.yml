@@ -30,7 +30,7 @@ jobs:
       - name: Instalar librerías Python y Chromium
         run: |
           pip install -r requirements.txt
-          playwright install chromium
+          playwright install --with-deps chromium
 
       - name: Extraer todos los folletos activos (Lidl + DIA)
         env:
