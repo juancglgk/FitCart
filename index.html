@@ -1,627 +1,1122 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>FitCart - Ofertas Supermercados</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="description" content="FitCart España: ofertas reales de Lidl y DIA, 100 recetas fitness con plan semanal inteligente y registro de gimnasio." />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <title>FitCart España — Ofertas, 100 Recetas & Gym</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #10b981;
+      --primary-dark: #059669;
+      --primary-soft: rgba(16, 185, 129, 0.12);
+      --accent: #6366f1;
+      --accent-soft: rgba(99, 102, 241, 0.12);
+      --amber: #f59e0b;
+      --danger: #ef4444;
+      --shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+      --radius: 16px;
+    }
+    body.dark {
+      --bg: #070b14;
+      --surface: #111827;
+      --surface-2: #1b2434;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #1e293b;
+      --shadow: 0 8px 26px rgba(0, 0, 0, 0.4);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+    html, body { overscroll-behavior-y: contain; }
+    body {
+      background: var(--bg); color: var(--text);
+      padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+      transition: background 0.2s, color 0.2s;
+    }
 
-    <!-- Enlaces PWA -->
-    <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#10b981">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="FitCart">
-    <link rel="apple-touch-icon" href="icon-512.png">
+    /* Header */
+    header {
+      background: linear-gradient(135deg, #0b1120 0%, #172554 60%, #064e3b 100%);
+      color: #fff;
+      padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 14px;
+      position: sticky; top: 0; z-index: 40;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+    }
+    .header-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-logo {
+      width: 38px; height: 38px; border-radius: 12px;
+      background: linear-gradient(135deg, #10b981, #6366f1);
+      display: grid; place-items: center; font-size: 1.25rem;
+      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);
+    }
+    .brand h1 { font-size: 1.15rem; font-weight: 800; letter-spacing: -0.3px; }
+    .brand-sub { font-size: 0.72rem; color: #94a3b8; display: flex; align-items: center; gap: 6px; margin-top: 1px; }
+    .dot-live { width: 7px; height: 7px; border-radius: 50%; background: #10b981; display: inline-block; box-shadow: 0 0 8px #10b981; }
+    .header-actions { display: flex; gap: 7px; align-items: center; }
+    .icon-btn {
+      background: rgba(255, 255, 255, 0.12); color: #fff; border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 11px; padding: 7px 10px; font-size: 0.85rem; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 5px; backdrop-filter: blur(8px);
+      transition: transform 0.15s, background 0.15s;
+    }
+    .icon-btn:active { transform: scale(0.95); }
+    .btn-install {
+      background: linear-gradient(135deg, #10b981, #059669);
+      border-color: rgba(255, 255, 255, 0.25);
+      display: none;
+    }
+    .btn-install.show { display: inline-flex; }
 
-    <style>
-        :root {
-            --primary: #10b981;
-            --primary-dark: #059669;
-            --bg: #f3f4f6;
-            --card: #ffffff;
-            --text: #1f2937;
-            --muted: #6b7280;
-            --border: #e5e7eb;
-            --danger: #ef4444;
-        }
+    /* Container & Views */
+    main { max-width: 780px; margin: 0 auto; padding: 14px 14px 20px; }
+    .view { display: none; animation: fadeIn 0.2s ease; }
+    .view.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 
-        [data-theme="dark"] {
-            --bg: #111827;
-            --card: #1f2937;
-            --text: #f9fafb;
-            --muted: #9ca3af;
-            --border: #374151;
-        }
+    /* Stats strip */
+    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .stat-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 10px 12px; box-shadow: var(--shadow);
+    }
+    .stat-label { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; font-weight: 700; letter-spacing: 0.4px; }
+    .stat-val { font-size: 1.15rem; font-weight: 800; margin-top: 2px; color: var(--text); }
+    .stat-val.green { color: var(--primary); }
+    .stat-val.indigo { color: var(--accent); }
 
-        * { box-sizing: border-box; }
+    /* Controls / Inputs */
+    .search-row { display: flex; gap: 8px; margin-bottom: 10px; }
+    .input {
+      width: 100%; background: var(--surface); color: var(--text);
+      border: 1px solid var(--border); border-radius: 12px; padding: 11px 13px;
+      font-size: 0.92rem; outline: none; transition: border-color 0.15s;
+    }
+    .input:focus { border-color: var(--primary); }
+    select.input { width: auto; min-width: 130px; cursor: pointer; }
 
-        body {
-            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-            margin: 0;
-            padding: 0 0 5rem 0;
-            background-color: var(--bg);
-            color: var(--text);
-            transition: background-color 0.2s, color 0.2s;
-        }
+    .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px; scrollbar-width: none; }
+    .chips::-webkit-scrollbar { display: none; }
+    .chip {
+      white-space: nowrap; padding: 7px 13px; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+      background: var(--surface); color: var(--muted); border: 1px solid var(--border); cursor: pointer;
+      transition: all 0.15s;
+    }
+    .chip.active { background: var(--primary); color: #fff; border-color: var(--primary); box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25); }
 
-        header {
-            background-color: var(--primary);
-            color: white;
-            padding: 1rem;
-            position: sticky;
-            top: 0;
-            z-index: 20;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
-        }
+    /* Cards */
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 14px; margin-bottom: 11px; box-shadow: var(--shadow);
+    }
+    .offer-card { display: flex; justify-content: space-between; gap: 12px; align-items: center; position: relative; }
+    .offer-left { flex: 1; min-width: 0; }
+    .badges { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; align-items: center; }
+    .badge {
+      font-size: 0.68rem; font-weight: 800; padding: 3px 8px; border-radius: 8px;
+      text-transform: uppercase; letter-spacing: 0.3px;
+    }
+    .b-lidl { background: #1d4ed8; color: #fde047; }
+    .b-dia { background: #dc2626; color: #fff; }
+    .b-other { background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
+    .b-dto { background: rgba(239, 68, 68, 0.14); color: #ef4444; }
+    .b-tag { background: var(--primary-soft); color: var(--primary-dark); }
+    body.dark .b-tag { color: #34d399; }
+    .b-match { background: var(--accent-soft); color: var(--accent); }
 
-        .header-inner {
-            max-width: 900px;
-            margin: 0 auto;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 0.75rem;
-        }
+    .offer-title { font-size: 0.96rem; font-weight: 700; line-height: 1.28; margin-bottom: 4px; }
+    .offer-meta { font-size: 0.75rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px; }
+    .offer-right { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+    .price-now { font-size: 1.28rem; font-weight: 900; color: var(--primary); line-height: 1; }
+    .price-old { font-size: 0.78rem; color: var(--muted); text-decoration: line-through; }
 
-        h1 { margin: 0; font-size: 1.4rem; display: flex; align-items: center; gap: 0.4rem; }
+    /* Buttons */
+    .btn {
+      border: none; border-radius: 11px; padding: 9px 14px; font-size: 0.84rem; font-weight: 700;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      transition: transform 0.12s, opacity 0.15s;
+    }
+    .btn:active { transform: scale(0.96); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-accent { background: var(--accent); color: #fff; }
+    .btn-ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    .btn-danger { background: rgba(239, 68, 68, 0.14); color: #ef4444; }
+    .btn-sm { padding: 7px 11px; font-size: 0.78rem; border-radius: 10px; }
+    .btn-full { width: 100%; }
 
-        .header-actions { display: flex; gap: 0.5rem; align-items: center; }
+    /* Recipe cards */
+    .recipe-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .macros-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0; }
+    .macro-pill {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 6px 4px; text-align: center; font-size: 0.72rem;
+    }
+    .macro-pill b { display: block; font-size: 0.88rem; color: var(--text); }
+    .ing-list { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0; }
+    .ing-chip {
+      font-size: 0.72rem; padding: 4px 8px; border-radius: 8px;
+      background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
+    }
+    .ing-chip.on-sale {
+      background: var(--primary-soft); color: var(--primary-dark); border-color: rgba(16, 185, 129, 0.35); font-weight: 700;
+    }
+    body.dark .ing-chip.on-sale { color: #34d399; }
+    .recipe-steps {
+      font-size: 0.84rem; color: var(--muted); line-height: 1.45;
+      padding-top: 8px; border-top: 1px dashed var(--border); margin-top: 8px;
+    }
 
-        .icon-btn {
-            background: rgba(255, 255, 255, 0.2);
-            color: white;
-            border: none;
-            border-radius: 8px;
-            padding: 0.45rem 0.75rem;
-            font-size: 0.9rem;
-            cursor: pointer;
-            font-weight: 600;
-        }
+    /* Plan semanal */
+    .plan-box {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.1), rgba(99, 102, 241, 0.1));
+      border: 1px solid rgba(16, 185, 129, 0.3); border-radius: var(--radius);
+      padding: 14px; margin-bottom: 14px;
+    }
+    .plan-day {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px 12px; margin-top: 8px;
+    }
+    .plan-day h4 { font-size: 0.84rem; color: var(--primary); margin-bottom: 5px; }
+    .plan-meal { font-size: 0.8rem; margin: 3px 0; display: flex; justify-content: space-between; gap: 8px; }
 
-        .icon-btn:hover { background: rgba(255, 255, 255, 0.3); }
+    /* Cesta */
+    .cart-item {
+      display: flex; align-items: center; gap: 10px; padding: 11px 12px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 13px; margin-bottom: 8px;
+    }
+    .cart-item.done { opacity: 0.55; }
+    .cart-item.done .cart-name { text-decoration: line-through; }
+    .cart-check { width: 22px; height: 22px; accent-color: var(--primary); cursor: pointer; }
+    .cart-info { flex: 1; min-width: 0; }
+    .cart-name { font-size: 0.9rem; font-weight: 700; }
+    .qty-box { display: flex; align-items: center; gap: 6px; }
+    .qty-btn {
+      width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); font-weight: 800; cursor: pointer;
+    }
 
-        main {
-            padding: 1rem;
-            max-width: 900px;
-            margin: 0 auto;
-        }
+    /* Gym */
+    .timer-card {
+      background: linear-gradient(135deg, #0f172a, #1e1b4b);
+      color: #fff; border-radius: var(--radius); padding: 16px; margin-bottom: 12px;
+      text-align: center; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.25);
+    }
+    .timer-display { font-size: 2.5rem; font-weight: 900; font-variant-numeric: tabular-nums; letter-spacing: 2px; margin: 6px 0 10px; color: #34d399; }
+    .timer-btns { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin: 8px 0; }
+    .gym-log-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      padding: 10px 12px; background: var(--surface-2); border-radius: 12px; margin-top: 8px;
+      border: 1px solid var(--border);
+    }
+    .pr-badge { background: rgba(245, 158, 11, 0.16); color: #d97706; font-size: 0.7rem; font-weight: 800; padding: 3px 7px; border-radius: 7px; }
+    body.dark .pr-badge { color: #fbbf24; }
 
-        .controls {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 0.6rem;
-            margin-bottom: 1rem;
-        }
+    /* Bottom Navigation (Android Material-inspired) */
+    nav.bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
+      background: var(--surface); border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+      box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.08);
+    }
+    .nav-btn {
+      background: none; border: none; color: var(--muted); cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      padding: 5px 4px; border-radius: 12px; position: relative; font-size: 0.7rem; font-weight: 700;
+    }
+    .nav-btn .nav-ico { font-size: 1.25rem; transition: transform 0.15s; }
+    .nav-btn.active { color: var(--primary); }
+    .nav-btn.active .nav-ico { transform: translateY(-2px) scale(1.1); }
+    .nav-badge {
+      position: absolute; top: 1px; right: 18%; background: var(--danger); color: #fff;
+      font-size: 0.65rem; font-weight: 800; min-width: 17px; height: 17px; border-radius: 99px;
+      display: none; align-items: center; justify-content: center; padding: 0 4px;
+    }
+    .nav-badge.show { display: flex; }
 
-        .controls input, .controls select {
-            padding: 0.6rem 0.8rem;
-            border-radius: 8px;
-            border: 1px solid var(--border);
-            background: var(--card);
-            color: var(--text);
-            font-size: 0.95rem;
-        }
+    /* Toast */
+    #toast {
+      position: fixed; left: 50%; bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+      transform: translateX(-50%) translateY(20px); opacity: 0; pointer-events: none;
+      background: #0f172a; color: #fff; padding: 10px 16px; border-radius: 999px;
+      font-size: 0.82rem; font-weight: 700; z-index: 90; box-shadow: 0 10px 28px rgba(0,0,0,0.3);
+      transition: all 0.22s ease; white-space: nowrap;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
-        .controls input { flex: 1 1 200px; }
-        .controls select { flex: 0 1 auto; }
-
-        .status-bar {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            font-size: 0.85rem;
-            color: var(--muted);
-            margin-bottom: 0.75rem;
-        }
-
-        #loader {
-            text-align: center;
-            font-style: italic;
-            color: var(--muted);
-            margin-top: 2rem;
-            padding: 1.5rem;
-            background: var(--card);
-            border-radius: 10px;
-            border: 1px solid var(--border);
-        }
-
-        #ofertas-container {
-            display: grid;
-            gap: 1rem;
-            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-        }
-
-        .oferta-card {
-            background: var(--card);
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
-            padding: 1rem;
-            display: flex;
-            flex-direction: column;
-            gap: 0.5rem;
-            position: relative;
-        }
-
-        .card-top {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            min-height: 24px;
-        }
-
-        .super-logo { height: 22px; max-width: 70px; object-fit: contain; }
-
-        .super-badge {
-            font-size: 0.75rem;
-            font-weight: 700;
-            padding: 0.2rem 0.5rem;
-            border-radius: 6px;
-            background: var(--border);
-            color: var(--text);
-        }
-
-        .discount-badge {
-            background: #fef2f2;
-            color: var(--danger);
-            font-weight: 700;
-            font-size: 0.78rem;
-            padding: 0.2rem 0.45rem;
-            border-radius: 6px;
-        }
-
-        .producto-nombre {
-            font-weight: 600;
-            line-height: 1.35;
-            flex-grow: 1;
-        }
-
-        .precio-container {
-            display: flex;
-            justify-content: space-between;
-            align-items: baseline;
-            margin-top: 0.25rem;
-        }
-
-        .precio-actual { font-size: 1.3rem; font-weight: 800; color: var(--primary-dark); }
-        .precio-anterior { text-decoration: line-through; color: var(--muted); font-size: 0.9rem; }
-
-        .vigencia { font-size: 0.78rem; color: var(--muted); text-align: right; }
-
-        .add-btn {
-            margin-top: 0.4rem;
-            width: 100%;
-            padding: 0.55rem;
-            border: none;
-            border-radius: 8px;
-            background: var(--primary);
-            color: white;
-            font-weight: 600;
-            cursor: pointer;
-        }
-
-        .add-btn:hover { background: var(--primary-dark); }
-        .add-btn.in-cart { background: #374151; }
-
-        /* Vista Cesta */
-        .view { display: none; }
-        .view.active { display: block; }
-
-        .cart-list { display: flex; flex-direction: column; gap: 0.75rem; }
-
-        .cart-item {
-            background: var(--card);
-            border: 1px solid var(--border);
-            border-radius: 10px;
-            padding: 0.85rem 1rem;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 0.75rem;
-        }
-
-        .cart-qty { display: flex; align-items: center; gap: 0.4rem; }
-
-        .qty-btn {
-            width: 28px;
-            height: 28px;
-            border-radius: 6px;
-            border: 1px solid var(--border);
-            background: var(--bg);
-            color: var(--text);
-            font-weight: 700;
-            cursor: pointer;
-        }
-
-        .cart-summary {
-            margin-top: 1rem;
-            background: var(--card);
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            padding: 1rem;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 0.75rem;
-        }
-
-        .clear-btn {
-            background: var(--danger);
-            color: white;
-            border: none;
-            border-radius: 8px;
-            padding: 0.5rem 0.85rem;
-            font-weight: 600;
-            cursor: pointer;
-        }
-
-        /* Navegación inferior */
-        .bottom-nav {
-            position: fixed;
-            bottom: 0;
-            left: 0;
-            right: 0;
-            background: var(--card);
-            border-top: 1px solid var(--border);
-            display: flex;
-            justify-content: space-around;
-            padding: 0.5rem 0;
-            z-index: 20;
-        }
-
-        .nav-btn {
-            background: none;
-            border: none;
-            color: var(--muted);
-            font-size: 0.9rem;
-            font-weight: 600;
-            padding: 0.4rem 1.2rem;
-            cursor: pointer;
-            border-radius: 8px;
-        }
-
-        .nav-btn.active { color: var(--primary-dark); background: rgba(16, 185, 129, 0.12); }
-    </style>
+    .empty-state { text-align: center; padding: 34px 18px; color: var(--muted); font-size: 0.9rem; }
+    .section-title { font-size: 0.95rem; font-weight: 800; margin: 4px 0 10px; display: flex; justify-content: space-between; align-items: center; }
+  </style>
 </head>
 <body>
-
-    <header>
-        <div class="header-inner">
-            <h1>FitCart</h1>
-            <div class="header-actions">
-                <button class="icon-btn" id="btn-reload" title="Recargar ofertas">↻</button>
-                <button class="icon-btn" id="btn-theme" title="Cambiar tema">🌓</button>
-            </div>
+  <header>
+    <div class="header-top">
+      <div class="brand">
+        <div class="brand-logo">🛒</div>
+        <div>
+          <h1>FitCart España</h1>
+          <div class="brand-sub">
+            <span class="dot-live"></span>
+            <span id="syncStatus">Cargando ofertas...</span>
+          </div>
         </div>
-    </header>
+      </div>
+      <div class="header-actions">
+        <button id="btnInstall" class="icon-btn btn-install" title="Instalar en Android">📲 Instalar</button>
+        <button id="btnRefresh" class="icon-btn" title="Actualizar ofertas">🔄</button>
+        <button id="btnTheme" class="icon-btn" title="Modo oscuro/claro">🌙</button>
+      </div>
+    </div>
+  </header>
 
-    <main>
-        <!-- Vista Ofertas -->
-        <section id="view-ofertas" class="view active">
-            <div class="controls">
-                <input type="search" id="search-input" placeholder="Buscar producto...">
-                <select id="super-filter">
-                    <option value="all">Todos los supermercados</option>
-                </select>
-                <select id="sort-select">
-                    <option value="default">Orden original</option>
-                    <option value="price-asc">Menor precio</option>
-                    <option value="discount-desc">Mayor descuento</option>
-                </select>
+  <main>
+    <!-- ================= VISTA 1: OFERTAS ================= -->
+    <section id="view-ofertas" class="view active">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">Ofertas activas</div>
+          <div class="stat-val green" id="statTotalOffers">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Mayor dto.</div>
+          <div class="stat-val indigo" id="statMaxDto">0%</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">En tu cesta</div>
+          <div class="stat-val" id="statCartCount">0</div>
+        </div>
+      </div>
+
+      <div class="search-row">
+        <input id="offerSearch" class="input" type="search" placeholder="Buscar pollo, atún, yogur, Lidl..." />
+        <select id="offerSort" class="input">
+          <option value="dto">🔥 % Dto.</option>
+          <option value="ahorro">💰 Ahorro €</option>
+          <option value="precio">⬇️ Precio</option>
+          <option value="kg">⚖️ €/kg</option>
+        </select>
+      </div>
+
+      <div class="chips" id="superChips">
+        <button class="chip active" data-super="ALL">Todos</button>
+        <button class="chip" data-super="Lidl">🔵 Lidl</button>
+        <button class="chip" data-super="DIA">🔴 DIA</button>
+      </div>
+
+      <div class="chips" id="tagChips">
+        <button class="chip active" data-tag="ALL">Todas</button>
+        <button class="chip" data-tag="proteina">🥩 Proteína</button>
+        <button class="chip" data-tag="carbo">🍚 Carbos</button>
+        <button class="chip" data-tag="verdura">🥦 Fruta/Verdura</button>
+        <button class="chip" data-tag="lacteo">🥛 Lácteos</button>
+        <button class="chip" data-tag="otro">🛒 Otros</button>
+      </div>
+
+      <div id="offersList"></div>
+    </section>
+
+    <!-- ================= VISTA 2: 100 RECETAS & PLAN ================= -->
+    <section id="view-recetas" class="view">
+      <div class="plan-box">
+        <div class="section-title" style="margin-bottom:8px;">
+          <span>📅 Plan Semanal Inteligente (con ofertas)</span>
+          <button id="btnTogglePlan" class="btn btn-sm btn-ghost">Ocultar</button>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+          <select id="planDieta" class="input" style="width:100%;">
+            <option value="ALL">Dieta: Todas</option>
+            <option value="proteica">🥩 Alta en proteína</option>
+            <option value="equilibrada">⚖️ Equilibrada</option>
+            <option value="baja_grasa">🍃 Baja en grasa</option>
+            <option value="keto">🥑 Keto / Low-Carb</option>
+          </select>
+          <select id="planObj" class="input" style="width:100%;">
+            <option value="ALL">Objetivo: Todos</option>
+            <option value="definicion">🔥 Definición</option>
+            <option value="mantenimiento">🎯 Mantenimiento</option>
+            <option value="volumen">💪 Volumen</option>
+          </select>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button id="btnGenPlan" class="btn btn-primary btn-full">✨ Generar 7 días</button>
+          <button id="btnPlanToCart" class="btn btn-accent btn-full" style="display:none;">🛒 Pasar a Cesta</button>
+        </div>
+        <div id="planContainer"></div>
+      </div>
+
+      <div class="search-row">
+        <input id="recipeSearch" class="input" type="search" placeholder="Buscar entre las 100 recetas..." />
+      </div>
+
+      <div class="chips" id="mealChips">
+        <button class="chip active" data-meal="ALL">Todas (100)</button>
+        <button class="chip" data-meal="desayuno">🌅 Desayuno (20)</button>
+        <button class="chip" data-meal="comida">🍽️ Comida (35)</button>
+        <button class="chip" data-meal="cena">🌙 Cena (30)</button>
+        <button class="chip" data-meal="snack">⚡ Snack (15)</button>
+        <button class="chip" id="chipOnlyMatch" data-only-match="0">🏷️ Con ofertas</button>
+      </div>
+
+      <div id="recipesList"></div>
+    </section>
+
+    <!-- ================= VISTA 3: CESTA ================= -->
+    <section id="view-cesta" class="view">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">Artículos</div>
+          <div class="stat-val" id="cartItemsTotal">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Total est.</div>
+          <div class="stat-val green" id="cartPriceTotal">0,00€</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Ahorro</div>
+          <div class="stat-val indigo" id="cartSavingsTotal">0,00€</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; gap:8px;">
+          <input id="customCartInput" class="input" type="text" placeholder="Añadir producto manual (ej. Huevos L)..." />
+          <button id="btnAddCustom" class="btn btn-primary">+</button>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:8px; margin-bottom:12px;">
+        <button id="btnShareCart" class="btn btn-accent btn-full">📤 Compartir lista</button>
+        <button id="btnClearBought" class="btn btn-ghost">🧹 Comprados</button>
+        <button id="btnClearAll" class="btn btn-danger">🗑️</button>
+      </div>
+
+      <div id="cartList"></div>
+    </section>
+
+    <!-- ================= VISTA 4: GYM ================= -->
+    <section id="view-gym" class="view">
+      <!-- Temporizador de descanso -->
+      <div class="timer-card">
+        <div style="font-size:0.76rem; text-transform:uppercase; letter-spacing:1px; color:#94a3b8; font-weight:700;">⏱️ Temporizador de descanso</div>
+        <div id="timerDisplay" class="timer-display">01:30</div>
+        <div class="timer-btns">
+          <button class="btn btn-sm btn-ghost" style="background:rgba(255,255,255,0.12);color:#fff;border:none;" onclick="setTimer(60)">60s</button>
+          <button class="btn btn-sm btn-ghost" style="background:rgba(255,255,255,0.12);color:#fff;border:none;" onclick="setTimer(90)">90s</button>
+          <button class="btn btn-sm btn-ghost" style="background:rgba(255,255,255,0.12);color:#fff;border:none;" onclick="setTimer(120)">2m</button>
+          <button class="btn btn-sm btn-ghost" style="background:rgba(255,255,255,0.12);color:#fff;border:none;" onclick="setTimer(180)">3m</button>
+          <button id="btnTimerToggle" class="btn btn-sm btn-primary" onclick="toggleTimer()">▶ Iniciar</button>
+          <button class="btn btn-sm btn-danger" onclick="resetTimer()">↺</button>
+        </div>
+      </div>
+
+      <!-- Rutinas rápidas -->
+      <div class="card">
+        <div class="section-title">🏋️ Rutinas rápidas (1 toque)</div>
+        <div class="chips" style="margin-bottom:6px;">
+          <button class="chip" onclick="loadRoutine('ppl_push')">Push (Pecho/Hombro/Tríceps)</button>
+          <button class="chip" onclick="loadRoutine('ppl_pull')">Pull (Espalda/Bíceps)</button>
+          <button class="chip" onclick="loadRoutine('ppl_legs')">Pierna Completa</button>
+          <button class="chip" onclick="loadRoutine('fullbody')">Full Body 3 días</button>
+        </div>
+        <div id="routinePreview" style="font-size:0.8rem; color:var(--muted);">Elige una rutina para precargar ejercicios o registra el tuyo abajo.</div>
+      </div>
+
+      <!-- Registrar serie -->
+      <div class="card">
+        <div class="section-title">📝 Registrar ejercicio / serie</div>
+        <input id="gymExercise" class="input" type="text" placeholder="Ej: Press banca, Sentadilla, Dominadas..." list="exerciseSuggestions" />
+        <datalist id="exerciseSuggestions">
+          <option value="Press banca barra"></option>
+          <option value="Press inclinado mancuernas"></option>
+          <option value="Sentadilla libre"></option>
+          <option value="Peso muerto rumano"></option>
+          <option value="Prensa de piernas"></option>
+          <option value="Dominadas"></option>
+          <option value="Remo con barra"></option>
+          <option value="Jalón al pecho"></option>
+          <option value="Press militar"></option>
+          <option value="Elevaciones laterales"></option>
+          <option value="Curl bíceps barra"></option>
+          <option value="Extensiones tríceps polea"></option>
+        </datalist>
+        <div class="form-grid">
+          <input id="gymSets" class="input" type="number" min="1" placeholder="Series" value="4" />
+          <input id="gymReps" class="input" type="number" min="1" placeholder="Reps" value="10" />
+          <input id="gymWeight" class="input" type="number" step="0.5" min="0" placeholder="Kg" value="40" />
+        </div>
+        <button id="btnAddGym" class="btn btn-primary btn-full">➕ Guardar serie (calcula 1RM)</button>
+      </div>
+
+      <!-- Calculadora rápida de macros -->
+      <div class="card">
+        <div class="section-title">🔥 Calculadora rápida de Kcal y Proteína</div>
+        <div class="form-grid">
+          <input id="calcWeight" class="input" type="number" placeholder="Peso (kg)" value="75" />
+          <select id="calcGoal" class="input" style="width:100%;">
+            <option value="def">Definición</option>
+            <option value="mant">Mantenimiento</option>
+            <option value="vol">Volumen</option>
+          </select>
+          <button class="btn btn-accent" onclick="calcMacros()">Calcular</button>
+        </div>
+        <div id="calcResult" style="font-size:0.82rem; color:var(--muted); margin-top:6px;"></div>
+      </div>
+
+      <!-- Historial y PRs -->
+      <div class="card">
+        <div class="section-title">
+          <span>🏆 Historial y Récords (1RM)</span>
+          <button class="btn btn-sm btn-danger" onclick="clearGymLogs()">Limpiar</button>
+        </div>
+        <div id="gymLogsList"></div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-view="ofertas">
+      <span class="nav-ico">🏷️</span><span>Ofertas</span>
+    </button>
+    <button class="nav-btn" data-view="recetas">
+      <span class="nav-ico">🥗</span><span>100 Recetas</span>
+    </button>
+    <button class="nav-btn" data-view="cesta">
+      <span class="nav-ico">🛒</span><span>Cesta</span>
+      <span id="cartNavBadge" class="nav-badge">0</span>
+    </button>
+    <button class="nav-btn" data-view="gym">
+      <span class="nav-ico">💪</span><span>Gym</span>
+    </button>
+  </nav>
+
+  <div id="toast"></div>
+
+  <script>
+    // =========================================================================
+    // DATOS: 100 RECETAS & RUTINAS GYM
+    // =========================================================================
+    const RECETAS = [{"id": "r1", "n": "Porridge proteico de avena y plátano", "tipo": "desayuno", "dietas": ["proteica", "equilibrada", "baja_grasa"], "obj": ["volumen", "mantenimiento"], "t": "8 min", "kcal": 430, "p": 30, "c": 58, "g": 8, "ing": ["avena", "leche", "platano", "yogur"], "pasos": "Cuece 60g de avena en leche 5 min, añade yogur proteico y plátano en rodajas con canela."}, {"id": "r2", "n": "Tostadas de aguacate, pavo y huevo poché", "tipo": "desayuno", "dietas": ["proteica", "equilibrada"], "obj": ["definicion", "mantenimiento"], "t": "10 min", "kcal": 410, "p": 28, "c": 32, "g": 18, "ing": ["pan", "aguacate", "pavo", "huevo"], "pasos": "Tuesta pan integral, unta aguacate machacado con limón, añade pavo y huevo poché."}, {"id": "r3", "n": "Tortitas fit de avena, clara y canela", "tipo": "desayuno", "dietas": ["proteica", "baja_grasa"], "obj": ["definicion", "mantenimiento", "volumen"], "t": "12 min", "kcal": 360, "p": 32, "c": 42, "g": 6, "ing": ["avena", "huevo", "platano", "leche"], "pasos": "Tritura avena, claras, medio plátano y chorrito de leche. Dora 2 min por lado en sartén."}, {"id": "r4", "n": "Bowl de queso fresco batido, frutos rojos y nueces", "tipo": "desayuno", "dietas": ["proteica", "keto", "equilibrada"], "obj": ["definicion", "mantenimiento"], "t": "3 min", "kcal": 320, "p": 28, "c": 18, "g": 14, "ing": ["queso", "fresa", "yogur"], "pasos": "Sirve queso fresco batido 0% con frutos rojos y un puñado de nueces picadas."}, {"id": "r5", "n": "Revuelto de 3 huevos con espinacas y queso feta", "tipo": "desayuno", "dietas": ["proteica", "keto"], "obj": ["definicion", "mantenimiento"], "t": "7 min", "kcal": 350, "p": 27, "c": 5, "g": 24, "ing": ["huevo", "espinaca", "queso"], "pasos": "Saltea espinacas 1 min, añade 3 huevos batidos y desmenuza queso feta al cuajar."}, {"id": "r6", "n": "Tostada mediterránea de tomate, jamón serrano y AOVE", "tipo": "desayuno", "dietas": ["equilibrada", "proteica"], "obj": ["mantenimiento", "volumen"], "t": "5 min", "kcal": 380, "p": 22, "c": 38, "g": 14, "ing": ["pan", "tomate", "jamon"], "pasos": "Ralla tomate fresco sobre pan integral tostado, añade un hilo de aceite y jamón serrano."}, {"id": "r7", "n": "Yogur Skyr con manzana asada y avena crujiente", "tipo": "desayuno", "dietas": ["proteica", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "6 min", "kcal": 310, "p": 26, "c": 40, "g": 4, "ing": ["yogur", "manzana", "avena"], "pasos": "Cocina manzana troceada 3 min al microondas con canela y mezcla con Skyr y avena."}, {"id": "r8", "n": "Sándwich integral de atún, huevo cocido y tomate", "tipo": "desayuno", "dietas": ["proteica", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "6 min", "kcal": 390, "p": 34, "c": 36, "g": 10, "ing": ["pan", "atun", "huevo", "tomate"], "pasos": "Mezcla atún al natural con huevo cocido picado y monta en pan integral con tomate."}, {"id": "r9", "n": "Tortilla francesa de champiñones y pechuga de pavo", "tipo": "desayuno", "dietas": ["proteica", "keto", "baja_grasa"], "obj": ["definicion"], "t": "8 min", "kcal": 290, "p": 31, "c": 4, "g": 15, "ing": ["huevo", "champi", "pavo"], "pasos": "Saltea champiñones laminados con pavo en dados y cuaja con 2 huevos y 2 claras."}, {"id": "r10", "n": "Batido verde proteico de kéfir, espinacas y kiwi", "tipo": "desayuno", "dietas": ["proteica", "equilibrada"], "obj": ["definicion", "mantenimiento"], "t": "4 min", "kcal": 280, "p": 22, "c": 30, "g": 6, "ing": ["kefir", "espinaca", "kiwi", "platano"], "pasos": "Tritura kéfir, espinacas frescas, 1 kiwi, medio plátano y hielo hasta textura cremosa."}, {"id": "r11", "n": "Tostadas de requesón, salmón ahumado y eneldo", "tipo": "desayuno", "dietas": ["proteica", "equilibrada"], "obj": ["definicion", "mantenimiento"], "t": "5 min", "kcal": 370, "p": 29, "c": 30, "g": 14, "ing": ["pan", "queso", "salmon"], "pasos": "Unta requesón sobre pan integral tostado, coloca salmón ahumado y pimienta negra."}, {"id": "r12", "n": "Overnight oats de cacao puro y yogur griego", "tipo": "desayuno", "dietas": ["equilibrada", "proteica"], "obj": ["volumen", "mantenimiento"], "t": "5 min", "kcal": 440, "p": 26, "c": 54, "g": 12, "ing": ["avena", "yogur", "leche"], "pasos": "Mezcla avena, leche, yogur y cacao puro la noche anterior y deja reposar en nevera."}, {"id": "r13", "n": "Huevos a la plancha sobre cama de calabacín y aguacate", "tipo": "desayuno", "dietas": ["keto", "proteica"], "obj": ["definicion"], "t": "10 min", "kcal": 360, "p": 22, "c": 8, "g": 26, "ing": ["huevo", "calabacin", "aguacate"], "pasos": "Dora rodajas de calabacín a la plancha, sirve 2 huevos encima y acompaña con aguacate."}, {"id": "r14", "n": "Bocatita integral de lomo embuchado y queso fresco", "tipo": "desayuno", "dietas": ["proteica", "baja_grasa"], "obj": ["mantenimiento", "volumen"], "t": "4 min", "kcal": 385, "p": 33, "c": 39, "g": 9, "ing": ["pan", "lomo", "queso"], "pasos": "Abre panecillo integral, añade lonchas de lomo embuchado y queso fresco ligero."}, {"id": "r15", "n": "Crepe proteica de avena rellena de fresas y queso batido", "tipo": "desayuno", "dietas": ["proteica", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "10 min", "kcal": 330, "p": 28, "c": 38, "g": 6, "ing": ["avena", "huevo", "fresa", "queso"], "pasos": "Haz una crepe fina con claras y harina de avena; rellena con queso batido y fresas."}, {"id": "r16", "n": "Tostada francesa fit con leche desnatada y canela", "tipo": "desayuno", "dietas": ["equilibrada", "baja_grasa"], "obj": ["mantenimiento", "volumen"], "t": "9 min", "kcal": 370, "p": 24, "c": 48, "g": 8, "ing": ["pan", "huevo", "leche"], "pasos": "Empapa pan integral en huevo batido con leche y canela y dora en sartén antiadherente."}, {"id": "r17", "n": "Bowl de kéfir, plátano, avena y semillas de chía", "tipo": "desayuno", "dietas": ["equilibrada"], "obj": ["volumen", "mantenimiento"], "t": "4 min", "kcal": 410, "p": 20, "c": 58, "g": 10, "ing": ["kefir", "platano", "avena"], "pasos": "Combina kéfir frío con copos de avena, plátano en rodajas y una cucharada de chía."}, {"id": "r18", "n": "Huevos revueltos con tomate cherry y mozzarella light", "tipo": "desayuno", "dietas": ["keto", "proteica"], "obj": ["definicion", "mantenimiento"], "t": "7 min", "kcal": 340, "p": 28, "c": 7, "g": 22, "ing": ["huevo", "tomate", "mozzarella"], "pasos": "Saltea cherries partidos, añade huevos batidos y funde perlas de mozzarella light."}, {"id": "r19", "n": "Mugcake exprés de avena, clara y manzana", "tipo": "desayuno", "dietas": ["proteica", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "4 min", "kcal": 320, "p": 25, "c": 42, "g": 5, "ing": ["avena", "huevo", "manzana", "yogur"], "pasos": "Mezcla en taza avena, claras, manzana rallada y levadura; 2 min 30s al microondas."}, {"id": "r20", "n": "Tostada doble de pollo desmenuzado y crema de aguacate", "tipo": "desayuno", "dietas": ["proteica", "equilibrada"], "obj": ["volumen", "mantenimiento"], "t": "7 min", "kcal": 460, "p": 36, "c": 40, "g": 16, "ing": ["pan", "pollo", "aguacate"], "pasos": "Unta aguacate en dos rebanadas integrales y corona con pechuga de pollo desmenuzada."}, {"id": "r21", "n": "Arroz con pollo al curry ligero y brócoli", "tipo": "comida", "dietas": ["proteica", "equilibrada", "baja_grasa"], "obj": ["volumen", "mantenimiento"], "t": "20 min", "kcal": 560, "p": 46, "c": 64, "g": 11, "ing": ["pollo", "arroz", "brocoli", "yogur"], "pasos": "Saltea dados de pollo con curry y yogur natural, acompaña con arroz basmati y brócoli al vapor."}, {"id": "r22", "n": "Salmón al horno con patata panadera y espárragos", "tipo": "comida", "dietas": ["proteica", "equilibrada"], "obj": ["mantenimiento", "volumen"], "t": "25 min", "kcal": 590, "p": 40, "c": 42, "g": 28, "ing": ["salmon", "patata", "limon"], "pasos": "Hornea láminas de patata 15 min a 200°C, añade lomo de salmón con limón y hornea 10 min más."}, {"id": "r23", "n": "Ensalada tibia de lentejas, atún, huevo y pimiento", "tipo": "comida", "dietas": ["proteica", "equilibrada", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "10 min", "kcal": 480, "p": 38, "c": 46, "g": 14, "ing": ["lenteja", "atun", "huevo", "pimiento", "tomate"], "pasos": "Escurre lentejas cocidas y mezcla con atún, huevo duro, pimiento picado y vinagreta suave."}, {"id": "r24", "n": "Pasta integral a la boloñesa de pavo picado", "tipo": "comida", "dietas": ["proteica", "equilibrada"], "obj": ["volumen", "mantenimiento"], "t": "22 min", "kcal": 580, "p": 44, "c": 68, "g": 13, "ing": ["pasta", "pavo", "tomate", "cebolla"], "pasos": "Sofríe cebolla y carne picada de pavo, añade tomate triturado 10 min y mezcla con pasta integral."}, {"id": "r25", "n": "Pechuga de pollo a la plancha con boniato asado y ensalada", "tipo": "comida", "dietas": ["proteica", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "20 min", "kcal": 490, "p": 48, "c": 46, "g": 10, "ing": ["pollo", "patata", "lechuga", "tomate"], "pasos": "Asa bastones de boniato o patata con pimentón y sirve con pechuga a la plancha y ensalada."}, {"id": "r26", "n": "Merluza en salsa verde con guisantes y patata cocida", "tipo": "comida", "dietas": ["proteica", "baja_grasa", "equilibrada"], "obj": ["definicion", "mantenimiento"], "t": "20 min", "kcal": 430, "p": 38, "c": 40, "g": 11, "ing": ["merluza", "patata", "cebolla"], "pasos": "Rehoga ajo y cebolla, añade caldo, patata en rodajas y lomos de merluza 8 min con perejil."}, {"id": "r27", "n": "Bowl de quinoa, ternera a tiras, aguacate y tomate", "tipo": "comida", "dietas": ["proteica", "equilibrada"], "obj": ["volumen", "mantenimiento"], "t": "18 min", "kcal": 610, "p": 42, "c": 52, "g": 24, "ing": ["quinoa", "ternera", "aguacate", "tomate"], "pasos": "Cuece quinoa 14 min y sirve con tiras de ternera salteadas a fuego fuerte, tomate y aguacate."}, {"id": "r28", "n": "Garbanzos salteados con espinacas, bacalao y pimentón", "tipo": "comida", "dietas": ["proteica", "equilibrada", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "15 min", "kcal": 470, "p": 36, "c": 48, "g": 12, "ing": ["garbanzo", "espinaca", "bacalao"], "pasos": "Saltea ajo con pimentón, añade bacalao desmigado, espinacas frescas y garbanzos cocidos."}, {"id": "r29", "n": "Solomillo de cerdo a la pimienta con puré de patata", "tipo": "comida", "dietas": ["proteica", "equilibrada"], "obj": ["volumen", "mantenimiento"], "t": "22 min", "kcal": 540, "p": 44, "c": 48, "g": 17, "ing": ["cerdo", "patata", "leche"], "pasos": "Sella medallones de solomillo con pimienta y sirve con puré casero de patata y leche."}, {"id": "r30", "n": "Wok de pollo, verduras crujientes y arroz integral", "tipo": "comida", "dietas": ["proteica", "equilibrada", "baja_grasa"], "obj": ["mantenimiento", "volumen"], "t": "18 min", "kcal": 530, "p": 42, "c": 60, "g": 12, "ing": ["pollo", "pimiento", "zanahoria", "calabacin", "arroz"], "pasos": "Saltea tiras de pollo y verduras a fuego vivo con salsa de soja baja en sal; mezcla con arroz."}, {"id": "r31", "n": "Dorada a la espalda con calabacín y cebolla asada", "tipo": "comida", "dietas": ["proteica", "keto", "baja_grasa"], "obj": ["definicion"], "t": "22 min", "kcal": 390, "p": 40, "c": 10, "g": 20, "ing": ["dorada", "calabacin", "cebolla", "limon"], "pasos": "Hornea la dorada abierta 16 min a 195°C sobre cama de cebolla y calabacín con limón."}, {"id": "r32", "n": "Hamburguesa casera de ternera magra con patatas airfryer", "tipo": "comida", "dietas": ["proteica", "equilibrada"], "obj": ["volumen", "mantenimiento"], "t": "20 min", "kcal": 570, "p": 42, "c": 50, "g": 21, "ing": ["ternera", "patata", "tomate", "lechuga"], "pasos": "Cocina burger 100% ternera a la plancha y acompaña con patatas gajo en freidora de aire."}, {"id": "r33", "n": "Espaguetis con gambas al ajillo y tomates cherry", "tipo": "comida", "dietas": ["proteica", "equilibrada", "baja_grasa"], "obj": ["volumen", "mantenimiento"], "t": "16 min", "kcal": 540, "p": 36, "c": 68, "g": 12, "ing": ["pasta", "gamba", "tomate"], "pasos": "Saltea gambas peladas con ajo y cherries, incorpora espaguetis al dente con agua de cocción."}, {"id": "r34", "n": "Pavo guisado con champiñones, zanahoria y arroz blanco", "tipo": "comida", "dietas": ["proteica", "baja_grasa"], "obj": ["volumen", "mantenimiento"], "t": "25 min", "kcal": 520, "p": 45, "c": 58, "g": 10, "ing": ["pavo", "champi", "zanahoria", "arroz"], "pasos": "Dora tacos de pavo, guisa 15 min con zanahoria y champiñones; sirve con arroz blanco."}, {"id": "r35", "n": "Ensalada César fit de pollo a la plancha y yogur", "tipo": "comida", "dietas": ["proteica", "equilibrada"], "obj": ["definicion", "mantenimiento"], "t": "12 min", "kcal": 440, "p": 42, "c": 24, "g": 18, "ing": ["pollo", "lechuga", "yogur", "queso", "pan"], "pasos": "Prepara salsa con yogur, limón y queso rallado; mezcla con lechuga, pollo y picatostes."}, {"id": "r36", "n": "Lomo de cerdo adobado con pimientos asados y arroz", "tipo": "comida", "dietas": ["proteica", "equilibrada"], "obj": ["volumen", "mantenimiento"], "t": "18 min", "kcal": 550, "p": 42, "c": 56, "g": 16, "ing": ["lomo", "pimiento", "arroz"], "pasos": "Haz filetes de lomo a la plancha y acompaña con tiras de pimiento asado y arroz cocido."}, {"id": "r37", "n": "Poke bowl de salmón, arroz, pepino y aguacate", "tipo": "comida", "dietas": ["equilibrada", "proteica"], "obj": ["mantenimiento", "volumen"], "t": "15 min", "kcal": 600, "p": 36, "c": 60, "g": 23, "ing": ["salmon", "arroz", "pepino", "aguacate"], "pasos": "Monta base de arroz frío con dados de salmón, pepino, aguacate y sésamo con soja."}, {"id": "r38", "n": "Alubias blancas con mejillones al vapor y pimiento verde", "tipo": "comida", "dietas": ["proteica", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "12 min", "kcal": 440, "p": 34, "c": 52, "g": 8, "ing": ["alubia", "mejill", "pimiento", "cebolla"], "pasos": "Mezcla alubias cocidas con mejillones al natural, pimiento y cebolla picada y chorrito de AOVE."}, {"id": "r39", "n": "Berenjenas rellenas de pollo picado y mozzarella gratinada", "tipo": "comida", "dietas": ["proteica", "keto"], "obj": ["definicion", "mantenimiento"], "t": "30 min", "kcal": 450, "p": 40, "c": 16, "g": 24, "ing": ["berenjena", "pollo", "tomate", "mozzarella"], "pasos": "Asa medias berenjenas, rellena con pollo salteado y tomate, gratina 5 min con mozzarella."}, {"id": "r40", "n": "Filete de ternera a la plancha con brócoli y patata cocida", "tipo": "comida", "dietas": ["proteica", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "15 min", "kcal": 490, "p": 44, "c": 40, "g": 15, "ing": ["ternera", "brocoli", "patata"], "pasos": "Marca el filete vuelta y vuelta; sirve con brócoli y patata cocida con pimentón."}, {"id": "r41", "n": "Cuscús mediterráneo con pollo especiado y calabacín", "tipo": "comida", "dietas": ["equilibrada", "proteica"], "obj": ["volumen", "mantenimiento"], "t": "15 min", "kcal": 540, "p": 40, "c": 64, "g": 12, "ing": ["cuscus", "pollo", "calabacin", "tomate"], "pasos": "Hidrata cuscús 5 min en caldo caliente y mezcla con pollo especiado y calabacín salteado."}, {"id": "r42", "n": "Bacalao con tomate casero y pimiento rojo", "tipo": "comida", "dietas": ["proteica", "baja_grasa", "keto"], "obj": ["definicion"], "t": "20 min", "kcal": 380, "p": 38, "c": 14, "g": 16, "ing": ["bacalao", "tomate", "pimiento", "cebolla"], "pasos": "Cocina lomos de bacalao 10 min en sofrito de tomate natural, cebolla y pimiento."}, {"id": "r43", "n": "Macarrones integrales con atún, tomate y aceitunas", "tipo": "comida", "dietas": ["equilibrada", "proteica"], "obj": ["volumen", "mantenimiento"], "t": "15 min", "kcal": 550, "p": 36, "c": 70, "g": 12, "ing": ["pasta", "atun", "tomate"], "pasos": "Cuece macarrones integrales y mezcla con atún al natural y salsa de tomate casera."}, {"id": "r44", "n": "Fajitas de pollo, pimientos tricolor y cebolla", "tipo": "comida", "dietas": ["proteica", "equilibrada"], "obj": ["mantenimiento", "volumen"], "t": "16 min", "kcal": 510, "p": 42, "c": 48, "g": 15, "ing": ["pollo", "pimiento", "cebolla", "pan"], "pasos": "Saltea tiras de pollo con pimientos y comino; sirve en tortillas integrales."}, {"id": "r45", "n": "Lubina al papillote con zanahoria, calabacín y patata", "tipo": "comida", "dietas": ["proteica", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "22 min", "kcal": 410, "p": 38, "c": 32, "g": 13, "ing": ["lubina", "zanahoria", "calabacin", "patata"], "pasos": "Envuelve la lubina con verduras en juliana en papel de horno y hornea 18 min a 190°C."}, {"id": "r46", "n": "Arroz tres delicias fit con tortilla, pavo y guisantes", "tipo": "comida", "dietas": ["proteica", "baja_grasa"], "obj": ["volumen", "mantenimiento"], "t": "16 min", "kcal": 520, "p": 38, "c": 66, "g": 10, "ing": ["arroz", "huevo", "pavo", "zanahoria"], "pasos": "Saltea arroz cocido con tortilla picada, tacos de pavo, zanahoria y chorrito de soja."}, {"id": "r47", "n": "Calabacines rellenos de atún, huevo y tomate gratinado", "tipo": "comida", "dietas": ["proteica", "keto"], "obj": ["definicion"], "t": "25 min", "kcal": 390, "p": 36, "c": 12, "g": 20, "ing": ["calabacin", "atun", "huevo", "tomate", "queso"], "pasos": "Vacía calabacines asados, rellena con atún, huevo duro y tomate; gratina con queso."}, {"id": "r48", "n": "Pollo al limón con patatas baby y judías verdes", "tipo": "comida", "dietas": ["proteica", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "22 min", "kcal": 480, "p": 44, "c": 46, "g": 11, "ing": ["pollo", "limon", "patata"], "pasos": "Dora contramuslos desgrasados con zumo de limón y ajo; sirve con patatas baby."}, {"id": "r49", "n": "Gnocchi salteados con pollo, espinacas y ricotta", "tipo": "comida", "dietas": ["equilibrada", "proteica"], "obj": ["volumen"], "t": "15 min", "kcal": 620, "p": 40, "c": 74, "g": 16, "ing": ["gnocchi", "pollo", "espinaca", "queso"], "pasos": "Saltea gnocchi 5 min con pollo troceado, espinacas frescas y una cucharada de ricotta."}, {"id": "r50", "n": "Salteado de calamares con cebolla, pimiento y arroz", "tipo": "comida", "dietas": ["proteica", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "18 min", "kcal": 470, "p": 36, "c": 58, "g": 9, "ing": ["calamar", "cebolla", "pimiento", "arroz"], "pasos": "Saltea anillas de calamar con ajo y pimiento a fuego alto y acompaña con arroz blanco."}, {"id": "r51", "n": "Estofado rápido de ternera con patata y zanahoria", "tipo": "comida", "dietas": ["proteica", "equilibrada"], "obj": ["volumen", "mantenimiento"], "t": "35 min", "kcal": 540, "p": 42, "c": 50, "g": 18, "ing": ["ternera", "patata", "zanahoria", "cebolla"], "pasos": "Sella ternera magra, añade cebolla, zanahoria, patata y caldo; guisa 25 min a fuego medio."}, {"id": "r52", "n": "Ensalada proteica de garbanzos, pollo asado y aguacate", "tipo": "comida", "dietas": ["proteica", "equilibrada"], "obj": ["mantenimiento", "volumen"], "t": "10 min", "kcal": 530, "p": 40, "c": 44, "g": 20, "ing": ["garbanzo", "pollo", "aguacate", "tomate"], "pasos": "Mezcla garbanzos cocidos con pechuga asada en tiras, aguacate, tomate y limón."}, {"id": "r53", "n": "Tofu crujiente al sésamo con brócoli y arroz basmati", "tipo": "comida", "dietas": ["equilibrada", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "18 min", "kcal": 490, "p": 28, "c": 62, "g": 14, "ing": ["tofu", "brocoli", "arroz"], "pasos": "Dora cubos de tofu marinados en soja hasta crujientes; sirve con brócoli y arroz."}, {"id": "r54", "n": "Lentejas estofadas ligeras con verduras y huevo duro", "tipo": "comida", "dietas": ["equilibrada", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "25 min", "kcal": 460, "p": 30, "c": 60, "g": 10, "ing": ["lenteja", "zanahoria", "pimiento", "huevo"], "pasos": "Cuece lentejas con zanahoria, pimiento y laurel; corona con un huevo duro picado."}, {"id": "r55", "n": "Pulpo a la gallega sobre cachelos de patata cocida", "tipo": "comida", "dietas": ["proteica", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "15 min", "kcal": 420, "p": 34, "c": 44, "g": 11, "ing": ["pulpo", "patata"], "pasos": "Calienta pulpo cocido en rodajas sobre patata cocida con pimentón de la Vera y AOVE."}, {"id": "r56", "n": "Tortilla de 2 huevos, claras, calabacín y cebolla", "tipo": "cena", "dietas": ["proteica", "keto", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "12 min", "kcal": 310, "p": 28, "c": 9, "g": 17, "ing": ["huevo", "calabacin", "cebolla"], "pasos": "Pocha calabacín y cebolla en sartén con una cucharadita de aceite y cuaja la tortilla."}, {"id": "r57", "n": "Merluza a la plancha con brócoli al ajo arriero", "tipo": "cena", "dietas": ["proteica", "keto", "baja_grasa"], "obj": ["definicion"], "t": "14 min", "kcal": 320, "p": 36, "c": 8, "g": 15, "ing": ["merluza", "brocoli"], "pasos": "Cocina merluza a la plancha 3 min por lado; saltea brócoli cocido con ajo y pimentón."}, {"id": "r58", "n": "Crema de calabaza con topping de huevo duro y jamón", "tipo": "cena", "dietas": ["equilibrada", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "20 min", "kcal": 340, "p": 24, "c": 32, "g": 12, "ing": ["calabaza", "huevo", "jamon", "cebolla"], "pasos": "Cuece calabaza y cebolla, tritura hasta crema suave y sirve con huevo picado y jamón."}, {"id": "r59", "n": "Pechuga de pavo a las finas hierbas con ensalada verde", "tipo": "cena", "dietas": ["proteica", "keto", "baja_grasa"], "obj": ["definicion"], "t": "10 min", "kcal": 310, "p": 40, "c": 7, "g": 12, "ing": ["pavo", "lechuga", "pepino", "tomate"], "pasos": "Haz filetes de pavo con orégano y romero; acompaña con ensalada crujiente de pepino."}, {"id": "r60", "n": "Salmón a la plancha con espinacas salteadas y limón", "tipo": "cena", "dietas": ["proteica", "keto"], "obj": ["definicion", "mantenimiento"], "t": "12 min", "kcal": 440, "p": 36, "c": 5, "g": 30, "ing": ["salmon", "espinaca", "limon"], "pasos": "Dora el salmón empezando por la piel y sirve sobre cama de espinacas salteadas con ajo."}, {"id": "r61", "n": "Revuelto de gambas, champiñones y espárragos", "tipo": "cena", "dietas": ["proteica", "keto", "baja_grasa"], "obj": ["definicion"], "t": "10 min", "kcal": 310, "p": 34, "c": 7, "g": 16, "ing": ["huevo", "gamba", "champi"], "pasos": "Saltea champiñones y gambas 3 min, añade huevos batidos y retira jugoso."}, {"id": "r62", "n": "Ensalada caprese proteica con pollo y mozzarella light", "tipo": "cena", "dietas": ["proteica", "keto"], "obj": ["definicion", "mantenimiento"], "t": "10 min", "kcal": 390, "p": 42, "c": 9, "g": 20, "ing": ["pollo", "tomate", "mozzarella"], "pasos": "Alterna rodajas de tomate y mozzarella light con tiras de pechuga a la plancha y albahaca."}, {"id": "r63", "n": "Sepia o calamar a la plancha con ajo, perejil y ensalada", "tipo": "cena", "dietas": ["proteica", "baja_grasa", "keto"], "obj": ["definicion"], "t": "12 min", "kcal": 290, "p": 36, "c": 6, "g": 12, "ing": ["calamar", "lechuga", "limon"], "pasos": "Marca el calamar en plancha muy caliente con picada de ajo y perejil; sirve con ensalada."}, {"id": "r64", "n": "Sardinas o boquerones al horno con pimiento asado", "tipo": "cena", "dietas": ["proteica", "keto"], "obj": ["definicion", "mantenimiento"], "t": "15 min", "kcal": 380, "p": 32, "c": 7, "g": 24, "ing": ["sardina", "pimiento", "limon"], "pasos": "Hornea sardinas 10 min con limón y acompaña con ensalada de pimientos asados."}, {"id": "r65", "n": "Huevos rellenos de atún y yogur natural (sin mayonesa)", "tipo": "cena", "dietas": ["proteica", "keto", "baja_grasa"], "obj": ["definicion"], "t": "12 min", "kcal": 330, "p": 34, "c": 5, "g": 18, "ing": ["huevo", "atun", "yogur", "tomate"], "pasos": "Mezcla las yemas cocidas con atún, yogur natural y tomate frito ligero; rellena las claras."}, {"id": "r66", "n": "Pollo tandoori en airfryer con pepino y salsa de yogur", "tipo": "cena", "dietas": ["proteica", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "16 min", "kcal": 370, "p": 44, "c": 10, "g": 16, "ing": ["pollo", "yogur", "pepino"], "pasos": "Marina pollo con yogur y especias, cocina 14 min en airfryer a 190°C y sirve con pepino."}, {"id": "r67", "n": "Crema de calabacín y quesito light con tacos de pavo", "tipo": "cena", "dietas": ["proteica", "baja_grasa"], "obj": ["definicion"], "t": "18 min", "kcal": 310, "p": 30, "c": 16, "g": 12, "ing": ["calabacin", "queso", "pavo", "cebolla"], "pasos": "Cuece calabacín y cebolla 12 min, tritura con quesito ligero y añade dados de pavo dorado."}, {"id": "r68", "n": "Bacalao a la plancha sobre pisto de verduras", "tipo": "cena", "dietas": ["proteica", "baja_grasa", "keto"], "obj": ["definicion"], "t": "18 min", "kcal": 340, "p": 36, "c": 14, "g": 14, "ing": ["bacalao", "pimiento", "calabacin", "tomate"], "pasos": "Cocina el bacalao a la plancha y sirve sobre pisto casero de calabacín, pimiento y tomate."}, {"id": "r69", "n": "Wrap integral ligero de atún, aguacate y lechuga", "tipo": "cena", "dietas": ["proteica", "equilibrada"], "obj": ["definicion", "mantenimiento"], "t": "6 min", "kcal": 390, "p": 30, "c": 32, "g": 16, "ing": ["pan", "atun", "aguacate", "lechuga"], "pasos": "Extiende aguacate en tortilla integral, añade atún escurrido, lechuga y enrolla firme."}, {"id": "r70", "n": "Champiñones rellenos de jamón serrano y queso gratinado", "tipo": "cena", "dietas": ["keto", "proteica"], "obj": ["definicion"], "t": "18 min", "kcal": 320, "p": 26, "c": 8, "g": 20, "ing": ["champi", "jamon", "queso"], "pasos": "Quita los pies a champiñones grandes, rellena con jamón picado y queso; hornea 12 min."}, {"id": "r71", "n": "Solomillo de pavo al horno con berenjena asada", "tipo": "cena", "dietas": ["proteica", "baja_grasa", "keto"], "obj": ["definicion"], "t": "22 min", "kcal": 340, "p": 42, "c": 10, "g": 13, "ing": ["pavo", "berenjena"], "pasos": "Hornea solomillo de pavo con especias junto a láminas de berenjena durante 18 min."}, {"id": "r72", "n": "Ensalada completa de aguacate, langostinos y mango/naranja", "tipo": "cena", "dietas": ["proteica", "equilibrada"], "obj": ["definicion", "mantenimiento"], "t": "10 min", "kcal": 370, "p": 28, "c": 22, "g": 19, "ing": ["langost", "aguacate", "naranja", "lechuga"], "pasos": "Combina brotes verdes con langostinos cocidos, aguacate y gajos de naranja."}, {"id": "r73", "n": "Hamburguesa de pollo y espinacas al plato con tomate", "tipo": "cena", "dietas": ["proteica", "baja_grasa", "keto"], "obj": ["definicion"], "t": "12 min", "kcal": 330, "p": 40, "c": 7, "g": 15, "ing": ["pollo", "espinaca", "tomate"], "pasos": "Cocina burgers de pollo y espinacas a la plancha y sirve con tomate aliñado con orégano."}, {"id": "r74", "n": "Tortilla de atún al natural con ensalada de pepino", "tipo": "cena", "dietas": ["proteica", "keto", "baja_grasa"], "obj": ["definicion"], "t": "8 min", "kcal": 330, "p": 38, "c": 5, "g": 17, "ing": ["huevo", "atun", "pepino"], "pasos": "Bate 2 huevos + 2 claras con 1 lata de atún escurrida, cuaja en sartén y sirve con pepino."}, {"id": "r75", "n": "Mejillones al vapor con picadillo de tomate y pimiento", "tipo": "cena", "dietas": ["proteica", "baja_grasa", "keto"], "obj": ["definicion"], "t": "12 min", "kcal": 280, "p": 32, "c": 10, "g": 10, "ing": ["mejill", "tomate", "pimiento", "cebolla"], "pasos": "Abre mejillones al vapor con laurel y cubre con vinagreta picada de tomate, cebolla y pimiento."}, {"id": "r76", "n": "Lubina a la plancha con espárragos y tomates cherry", "tipo": "cena", "dietas": ["proteica", "keto", "baja_grasa"], "obj": ["definicion"], "t": "14 min", "kcal": 330, "p": 35, "c": 7, "g": 17, "ing": ["lubina", "tomate", "limon"], "pasos": "Dora filetes de lubina con limón y saltea tomates cherry enteros en la misma sartén."}, {"id": "r77", "n": "Quesadilla integral de pollo desmechado y mozzarella", "tipo": "cena", "dietas": ["proteica", "equilibrada"], "obj": ["mantenimiento", "volumen"], "t": "10 min", "kcal": 450, "p": 38, "c": 36, "g": 16, "ing": ["pan", "pollo", "mozzarella", "pimiento"], "pasos": "Rellena tortilla integral con pollo, pimiento y mozzarella; dora 2 min por lado en sartén."}, {"id": "r78", "n": "Salteado de tofu, champiñones, calabacín y salsa soja", "tipo": "cena", "dietas": ["equilibrada", "baja_grasa"], "obj": ["definicion"], "t": "14 min", "kcal": 310, "p": 24, "c": 18, "g": 15, "ing": ["tofu", "champi", "calabacin"], "pasos": "Saltea dados de tofu con champiñones y calabacín a fuego alto con jengibre y soja."}, {"id": "r79", "n": "Filete de lomo fresco con pimientos verdes y cebolla", "tipo": "cena", "dietas": ["proteica", "keto"], "obj": ["definicion", "mantenimiento"], "t": "12 min", "kcal": 370, "p": 38, "c": 9, "g": 20, "ing": ["lomo", "pimiento", "cebolla"], "pasos": "Asa pimientos y cebolla en sartén y marca filetes de lomo fresco con ajo en polvo."}, {"id": "r80", "n": "Ensalada templada de queso fresco a la plancha y salmón", "tipo": "cena", "dietas": ["proteica", "keto"], "obj": ["definicion", "mantenimiento"], "t": "10 min", "kcal": 410, "p": 34, "c": 8, "g": 26, "ing": ["queso", "salmon", "lechuga", "tomate"], "pasos": "Dora medallones de queso fresco en sartén antiadherente y sirve con salmón y brotes."}, {"id": "r81", "n": "Huevos al plato sobre pisto casero con jamón", "tipo": "cena", "dietas": ["proteica", "keto"], "obj": ["definicion", "mantenimiento"], "t": "15 min", "kcal": 360, "p": 28, "c": 14, "g": 21, "ing": ["huevo", "tomate", "pimiento", "jamon"], "pasos": "Calienta pisto en sartén, casca 2 huevos encima, tapa 4 min y corona con virutas de jamón."}, {"id": "r82", "n": "Dorada al microondas (lékué) con limón y brócoli", "tipo": "cena", "dietas": ["proteica", "baja_grasa", "keto"], "obj": ["definicion"], "t": "9 min", "kcal": 310, "p": 36, "c": 7, "g": 14, "ing": ["dorada", "limon", "brocoli"], "pasos": "Coloca lomos de dorada y ramilletes de brócoli con limón y cocina 6 min a máxima potencia."}, {"id": "r83", "n": "Pinchos morunos de pollo con ensalada de tomate y cebolla", "tipo": "cena", "dietas": ["proteica", "keto", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "14 min", "kcal": 350, "p": 42, "c": 8, "g": 16, "ing": ["pollo", "tomate", "cebolla"], "pasos": "Cocina brochetas de pollo adobado a la plancha o airfryer y sirve con tomate aliñado."}, {"id": "r84", "n": "Crema de brócoli y queso cottage con semillas", "tipo": "cena", "dietas": ["proteica", "keto", "baja_grasa"], "obj": ["definicion"], "t": "15 min", "kcal": 290, "p": 26, "c": 14, "g": 13, "ing": ["brocoli", "queso", "cebolla"], "pasos": "Cuece brócoli y cebolla 10 min, tritura con queso cottage y sirve con pimienta."}, {"id": "r85", "n": "Carpaccio rápido de ternera o cecina con rúcula y parmesano", "tipo": "cena", "dietas": ["proteica", "keto", "baja_grasa"], "obj": ["definicion"], "t": "5 min", "kcal": 320, "p": 36, "c": 4, "g": 17, "ing": ["ternera", "queso", "lechuga", "limon"], "pasos": "Dispón lonchas muy finas con rúcula, lascas de queso curado, limón y unas gotas de AOVE."}, {"id": "r86", "n": "Yogur proteico con plátano y canela", "tipo": "snack", "dietas": ["proteica", "baja_grasa"], "obj": ["mantenimiento", "volumen"], "t": "2 min", "kcal": 210, "p": 20, "c": 28, "g": 2, "ing": ["yogur", "platano"], "pasos": "Trocea un plátano sobre un yogur alto en proteínas y espolvorea canela."}, {"id": "r87", "n": "Tortitas de arroz con pechuga de pavo y queso fresco", "tipo": "snack", "dietas": ["proteica", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "3 min", "kcal": 200, "p": 20, "c": 22, "g": 3, "ing": ["tortita", "pavo", "queso"], "pasos": "Monta 2 tortitas de arroz con lonchas de pavo y queso fresco batido o en loncha."}, {"id": "r88", "n": "Requesón con fresas frescas y almendras", "tipo": "snack", "dietas": ["proteica", "keto"], "obj": ["definicion", "mantenimiento"], "t": "3 min", "kcal": 230, "p": 20, "c": 12, "g": 11, "ing": ["queso", "fresa"], "pasos": "Combina 150g de requesón con fresas lavadas y un puñadito de almendras naturales."}, {"id": "r89", "n": "Rollitos de jamón cocido extra con queso light", "tipo": "snack", "dietas": ["proteica", "keto", "baja_grasa"], "obj": ["definicion"], "t": "2 min", "kcal": 180, "p": 22, "c": 2, "g": 9, "ing": ["jamon", "queso"], "pasos": "Enrolla lonchas de jamón cocido extra (>90% carne) rellenas de queso fresco ligero."}, {"id": "r90", "n": "Batido post-entreno de leche, avena, plátano y cacao", "tipo": "snack", "dietas": ["equilibrada", "proteica"], "obj": ["volumen"], "t": "3 min", "kcal": 380, "p": 20, "c": 58, "g": 7, "ing": ["leche", "avena", "platano"], "pasos": "Tritura 250ml de leche, 40g de avena, 1 plátano maduro y 1 cdta de cacao puro."}, {"id": "r91", "n": "Manzana en gajos con crema de queso batido y canela", "tipo": "snack", "dietas": ["baja_grasa", "equilibrada"], "obj": ["definicion", "mantenimiento"], "t": "3 min", "kcal": 190, "p": 15, "c": 28, "g": 2, "ing": ["manzana", "queso"], "pasos": "Usa queso fresco batido con canela como dip para mojar gajos de manzana crujiente."}, {"id": "r92", "n": "Huevo duro con pimentón y tomate cherry", "tipo": "snack", "dietas": ["keto", "proteica"], "obj": ["definicion"], "t": "2 min", "kcal": 175, "p": 14, "c": 4, "g": 11, "ing": ["huevo", "tomate"], "pasos": "Parte 2 huevos cocidos por la mitad, añade sal y pimentón y acompaña con cherries."}, {"id": "r93", "n": "Kéfir bebible con kiwi y uvas", "tipo": "snack", "dietas": ["equilibrada", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "2 min", "kcal": 200, "p": 12, "c": 28, "g": 4, "ing": ["kefir", "kiwi", "uva"], "pasos": "Sirve un vaso de kéfir frío acompañado de 1 kiwi y un puñado de uvas."}, {"id": "r94", "n": "Tostada exprés de atún natural y pimiento asado", "tipo": "snack", "dietas": ["proteica", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "3 min", "kcal": 220, "p": 22, "c": 20, "g": 5, "ing": ["pan", "atun", "pimiento"], "pasos": "Coloca media lata de atún al natural y tiras de pimiento asado sobre pan tostado."}, {"id": "r95", "n": "Queso cottage con pepino en bastones y pimienta", "tipo": "snack", "dietas": ["proteica", "keto", "baja_grasa"], "obj": ["definicion"], "t": "3 min", "kcal": 185, "p": 21, "c": 7, "g": 8, "ing": ["queso", "pepino"], "pasos": "Sirve 150g de queso cottage con pimienta negra y bastones de pepino fresco."}, {"id": "r96", "n": "Bocaditos de lomo embuchado y mandarina", "tipo": "snack", "dietas": ["proteica", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "2 min", "kcal": 195, "p": 21, "c": 15, "g": 5, "ing": ["lomo", "mandarina"], "pasos": "Combina 50g de lomo embuchado con 2 mandarinas dulces como snack rápido."}, {"id": "r97", "n": "Yogur griego ligero con pera en dados y canela", "tipo": "snack", "dietas": ["equilibrada", "proteica"], "obj": ["mantenimiento", "volumen"], "t": "3 min", "kcal": 220, "p": 14, "c": 26, "g": 6, "ing": ["yogur", "pera"], "pasos": "Mezcla yogur griego ligero con pera troceada y un toque de canela."}, {"id": "r98", "n": "Mini sándwich post-entreno de pavo y plátano", "tipo": "snack", "dietas": ["equilibrada", "proteica"], "obj": ["volumen"], "t": "3 min", "kcal": 270, "p": 20, "c": 38, "g": 4, "ing": ["pan", "pavo", "platano"], "pasos": "Monta 2 rebanadas integrales con pechuga de pavo y acompaña con un plátano."}, {"id": "r99", "n": "Bolas energéticas de avena, yogur y cacao (sin horno)", "tipo": "snack", "dietas": ["equilibrada"], "obj": ["volumen", "mantenimiento"], "t": "5 min", "kcal": 250, "p": 12, "c": 36, "g": 6, "ing": ["avena", "yogur"], "pasos": "Mezcla avena fina, yogur espeso y cacao puro; forma 4 bolitas y refrigera 10 min."}, {"id": "r100", "n": "Skyr natural con naranja en gajos y ralladura", "tipo": "snack", "dietas": ["proteica", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "3 min", "kcal": 185, "p": 19, "c": 24, "g": 1, "ing": ["yogur", "naranja"], "pasos": "Sirve 150g de Skyr natural con gajos de naranja fresca y un toque de canela."}];
+
+    const RUTINAS = {
+      ppl_push: ["Press banca barra", "Press inclinado mancuernas", "Press militar", "Elevaciones laterales", "Extensiones tríceps polea"],
+      ppl_pull: ["Dominadas", "Remo con barra", "Jalón al pecho", "Face pull", "Curl bíceps barra"],
+      ppl_legs: ["Sentadilla libre", "Prensa de piernas", "Peso muerto rumano", "Curl femoral", "Elevación de gemelos"],
+      fullbody: ["Sentadilla libre", "Press banca barra", "Remo con barra", "Press militar", "Peso muerto rumano"]
+    };
+
+    // =========================================================================
+    // ESTADO GLOBAL
+    // =========================================================================
+    let ofertas = [];
+    let cart = JSON.parse(localStorage.getItem('fitcart_cart_v4') || '[]');
+    let gymLogs = JSON.parse(localStorage.getItem('fitcart_gym_v4') || '[]');
+    let weeklyPlan = JSON.parse(localStorage.getItem('fitcart_plan_v4') || 'null');
+
+    let filterSuper = 'ALL';
+    let filterTag = 'ALL';
+    let filterMeal = 'ALL';
+    let onlyMatchedRecipes = false;
+    let deferredInstallPrompt = null;
+
+    // =========================================================================
+    // UTILIDADES
+    // =========================================================================
+    const $ = (id) => document.getElementById(id);
+    const fmtEur = (n) => (Number(n || 0)).toFixed(2).replace('.', ',') + '€';
+    const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+    function showToast(msg) {
+      const t = $('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    function saveCart() {
+      localStorage.setItem('fitcart_cart_v4', JSON.stringify(cart));
+      updateCartBadges();
+    }
+
+    function saveGym() {
+      localStorage.setItem('fitcart_gym_v4', JSON.stringify(gymLogs));
+    }
+
+    // =========================================================================
+    // PWA ANDROID CHROME: SERVICE WORKER + INSTALL PROMPT
+    // =========================================================================
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      $('btnInstall').classList.add('show');
+    });
+
+    $('btnInstall').addEventListener('click', async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      const res = await deferredInstallPrompt.userChoice;
+      if (res.outcome === 'accepted') {
+        showToast('✅ FitCart instalada en tu Android');
+        $('btnInstall').classList.remove('show');
+      }
+      deferredInstallPrompt = null;
+    });
+
+    // =========================================================================
+    // TEMA OSCURO / CLARO
+    // =========================================================================
+    if (localStorage.getItem('fitcart_theme') === 'dark') {
+      document.body.classList.add('dark');
+      $('btnTheme').textContent = '☀️';
+    }
+    $('btnTheme').addEventListener('click', () => {
+      const isDark = document.body.classList.toggle('dark');
+      localStorage.setItem('fitcart_theme', isDark ? 'dark' : 'light');
+      $('btnTheme').textContent = isDark ? '☀️' : '🌙';
+    });
+
+    // =========================================================================
+    // NAVEGACIÓN INFERIOR
+    // =========================================================================
+    document.querySelectorAll('.nav-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const view = btn.dataset.view;
+        document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + view));
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (view === 'cesta') renderCart();
+        if (view === 'recetas') renderRecipes();
+        if (view === 'gym') renderGymLogs();
+      });
+    });
+
+    // =========================================================================
+    // CARGA DE OFERTAS (ANTI-CACHÉ PARA ANDROID CHROME)
+    // =========================================================================
+    async function cargarOfertas(forceMsg = false) {
+      $('syncStatus').textContent = 'Sincronizando folletos...';
+      try {
+        const res = await fetch('./ofertas.json?t=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        ofertas = Array.isArray(data) ? data : (data.ofertas || []);
+        const fechaAct = ofertas.find((o) => o.actualizado)?.actualizado || '';
+        $('syncStatus').textContent = fechaAct
+          ? `${ofertas.length} ofertas · Act. ${fechaAct}`
+          : `${ofertas.length} ofertas activas`;
+        if (forceMsg) showToast(`🔄 ${ofertas.length} ofertas actualizadas`);
+      } catch (err) {
+        $('syncStatus').textContent = 'Modo sin conexión (sin ofertas.json)';
+        ofertas = [];
+      }
+      renderOffers();
+      renderRecipes();
+    }
+
+    $('btnRefresh').addEventListener('click', () => cargarOfertas(true));
+
+    // =========================================================================
+    // RENDER OFERTAS
+    // =========================================================================
+    function renderOffers() {
+      const q = norm($('offerSearch').value);
+      const sort = $('offerSort').value;
+
+      let list = ofertas.filter((o) => {
+        const sup = o.super || o.supermercado || '';
+        if (filterSuper !== 'ALL' && sup.toLowerCase() !== filterSuper.toLowerCase()) return false;
+        if (filterTag !== 'ALL' && (o.tag || 'otro') !== filterTag) return false;
+        if (q && !norm(`${o.producto} ${sup} ${o.folleto || ''}`).includes(q)) return false;
+        return true;
+      });
+
+      list.sort((a, b) => {
+        if (sort === 'dto') return (b.descuentoPct || 0) - (a.descuentoPct || 0) || (b.ahorro || 0) - (a.ahorro || 0);
+        if (sort === 'ahorro') return (b.ahorro || 0) - (a.ahorro || 0);
+        if (sort === 'precio') return (a.precioSocio || a.precio || 999) - (b.precioSocio || b.precio || 999);
+        if (sort === 'kg') return (a.precioPorKg || 9999) - (b.precioPorKg || 9999);
+        return 0;
+      });
+
+      $('statTotalOffers').textContent = list.length;
+      const maxDto = list.reduce((m, o) => Math.max(m, o.descuentoPct || 0), 0);
+      $('statMaxDto').textContent = maxDto + '%';
+
+      if (!list.length) {
+        $('offersList').innerHTML = `<div class="empty-state">No hay ofertas que coincidan con el filtro actual.</div>`;
+        return;
+      }
+
+      $('offersList').innerHTML = list.map((o) => {
+        const sup = o.super || o.supermercado || 'Súper';
+        const supCls = sup.toLowerCase() === 'lidl' ? 'b-lidl' : (sup.toLowerCase() === 'dia' ? 'b-dia' : 'b-other');
+        const pNow = o.precioSocio || o.precio || 0;
+        const pOld = o.precioAnterior || (o.precio > pNow ? o.precio : null);
+        const dtoHtml = o.descuentoPct > 0 ? `<span class="badge b-dto">-${o.descuentoPct}%</span>` : '';
+        const kgHtml = o.precioPorKg ? `<span>⚖️ ${fmtEur(o.precioPorKg)}/kg</span>` : '';
+        const valHtml = o.validez ? `<span>📅 ${o.validez}</span>` : '';
+
+        return `
+          <div class="card offer-card">
+            <div class="offer-left">
+              <div class="badges">
+                <span class="badge ${supCls}">${sup}</span>
+                ${dtoHtml}
+                <span class="badge b-tag">${o.tag || 'otro'}</span>
+              </div>
+              <div class="offer-title">${o.producto}</div>
+              <div class="offer-meta">
+                ${kgHtml}
+                ${valHtml}
+              </div>
             </div>
-
-            <div class="status-bar">
-                <span id="results-count"></span>
+            <div class="offer-right">
+              <div class="price-now">${fmtEur(pNow)}</div>
+              ${pOld ? `<div class="price-old">${fmtEur(pOld)}</div>` : ''}
+              <button class="btn btn-sm btn-primary" onclick='addOfferToCart(${JSON.stringify(o.id)})'>+ Cesta</button>
             </div>
+          </div>
+        `;
+      }).join('');
+    }
 
-            <div id="loader">Cargando ofertas desde GitHub...</div>
-            <div id="ofertas-container"></div>
-        </section>
+    window.addOfferToCart = (id) => {
+      const o = ofertas.find((x) => x.id === id);
+      if (!o) return;
+      const existing = cart.find((c) => c.id === o.id);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        cart.push({
+          id: o.id,
+          name: o.producto,
+          super: o.super || o.supermercado || 'Súper',
+          price: Number(o.precioSocio || o.precio || 0),
+          savings: Number(o.ahorro || 0),
+          qty: 1,
+          done: false
+        });
+      }
+      saveCart();
+      showToast(`🛒 Añadido: ${o.producto.slice(0, 26)}`);
+    };
 
-        <!-- Vista Cesta -->
-        <section id="view-cesta" class="view">
-            <div id="cart-container" class="cart-list"></div>
-            <div id="cart-summary" class="cart-summary" style="display:none;">
-                <div>
-                    <div><strong>Total estimado:</strong> <span id="cart-total">0,00€</span></div>
-                    <div style="font-size:0.85rem; color: var(--primary-dark);">
-                        Ahorro total: <strong id="cart-savings">0,00€</strong>
-                    </div>
+    $('offerSearch').addEventListener('input', renderOffers);
+    $('offerSort').addEventListener('change', renderOffers);
+    $('superChips').addEventListener('click', (e) => {
+      const btn = e.target.closest('.chip');
+      if (!btn) return;
+      filterSuper = btn.dataset.super;
+      $('superChips').querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', c === btn));
+      renderOffers();
+    });
+    $('tagChips').addEventListener('click', (e) => {
+      const btn = e.target.closest('.chip');
+      if (!btn) return;
+      filterTag = btn.dataset.tag;
+      $('tagChips').querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', c === btn));
+      renderOffers();
+    });
+
+    // =========================================================================
+    // 100 RECETAS + MATCHING CON OFERTAS + PLAN SEMANAL
+    // =========================================================================
+    function matchOfertasReceta(receta) {
+      const matched = [];
+      for (const ing of receta.ing) {
+        const k = norm(ing);
+        const found = ofertas.find((o) => norm(o.producto).includes(k));
+        if (found) matched.push({ ing, oferta: found });
+      }
+      return matched;
+    }
+
+    function renderRecipes() {
+      const q = norm($('recipeSearch').value);
+      const dieta = $('planDieta').value;
+      const obj = $('planObj').value;
+
+      let list = RECETAS.map((r) => {
+        const matches = matchOfertasReceta(r);
+        const matchPct = Math.round((matches.length / r.ing.length) * 100);
+        return { ...r, matches, matchPct };
+      }).filter((r) => {
+        if (filterMeal !== 'ALL' && r.tipo !== filterMeal) return false;
+        if (dieta !== 'ALL' && !r.dietas.includes(dieta)) return false;
+        if (obj !== 'ALL' && !r.obj.includes(obj)) return false;
+        if (onlyMatchedRecipes && r.matches.length === 0) return false;
+        if (q && !norm(`${r.n} ${r.ing.join(' ')} ${r.pasos}`).includes(q)) return false;
+        return true;
+      });
+
+      list.sort((a, b) => b.matchPct - a.matchPct || b.p - a.p);
+
+      if (!list.length) {
+        $('recipesList').innerHTML = `<div class="empty-state">No hay recetas con esos filtros.</div>`;
+        return;
+      }
+
+      $('recipesList').innerHTML = list.map((r) => {
+        const matchedNames = new Set(r.matches.map((m) => m.ing));
+        const ingHtml = r.ing.map((i) => {
+          const onSale = matchedNames.has(i);
+          return `<span class="ing-chip ${onSale ? 'on-sale' : ''}">${onSale ? '🏷️ ' : ''}${i}</span>`;
+        }).join('');
+
+        return `
+          <div class="card">
+            <div class="recipe-header">
+              <div>
+                <div class="badges">
+                  <span class="badge b-tag">${r.tipo}</span>
+                  <span class="badge b-other">⏱️ ${r.t}</span>
+                  ${r.matchPct > 0 ? `<span class="badge b-match">🔥 ${r.matchPct}% en oferta</span>` : ''}
                 </div>
-                <button class="clear-btn" id="btn-clear-cart">Vaciar cesta</button>
+                <div class="offer-title">${r.n}</div>
+              </div>
+              <button class="btn btn-sm btn-primary" onclick="addRecipeToCart('${r.id}')">+ Cesta</button>
             </div>
-        </section>
-    </main>
+            <div class="macros-row">
+              <div class="macro-pill"><b>${r.kcal}</b>kcal</div>
+              <div class="macro-pill"><b>${r.p}g</b>Prot</div>
+              <div class="macro-pill"><b>${r.c}g</b>Carb</div>
+              <div class="macro-pill"><b>${r.g}g</b>Grasa</div>
+            </div>
+            <div class="ing-list">${ingHtml}</div>
+            <div class="recipe-steps">${r.pasos}</div>
+          </div>
+        `;
+      }).join('');
+    }
 
-    <nav class="bottom-nav">
-        <button class="nav-btn active" data-view="ofertas">🏷️ Ofertas</button>
-        <button class="nav-btn" data-view="cesta">🛒 Cesta (<span id="cart-badge">0</span>)</button>
-    </nav>
-
-    <!-- Registro del Service Worker para PWA -->
-    <script>
-        if ('serviceWorker' in navigator) {
-            window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./sw.js').catch(err => {
-                    console.log('Service Worker registration failed:', err);
-                });
-            });
+    window.addRecipeToCart = (rid) => {
+      const r = RECETAS.find((x) => x.id === rid);
+      if (!r) return;
+      const matches = matchOfertasReceta(r);
+      const mapMatch = Object.fromEntries(matches.map((m) => [m.ing, m.oferta]));
+      let added = 0;
+      r.ing.forEach((ing) => {
+        const of = mapMatch[ing];
+        const id = of ? of.id : 'ing_' + norm(ing);
+        const ex = cart.find((c) => c.id === id);
+        if (ex) {
+          ex.qty += 1;
+        } else {
+          cart.push({
+            id,
+            name: of ? of.producto : ing.charAt(0).toUpperCase() + ing.slice(1),
+            super: of ? (of.super || of.supermercado) : 'Básico',
+            price: of ? Number(of.precioSocio || of.precio || 0) : 0,
+            savings: of ? Number(of.ahorro || 0) : 0,
+            qty: 1,
+            done: false
+          });
+          added++;
         }
-    </script>
+      });
+      saveCart();
+      showToast(`🛒 Ingredientes de "${r.n.slice(0, 22)}" añadidos`);
+    };
 
-    <!-- Lógica principal y carga de ofertas.json -->
-    <script>
-        const STORAGE_THEME = 'fitcart_theme';
-        const STORAGE_CART = 'fitcart_cart';
+    $('recipeSearch').addEventListener('input', renderRecipes);
+    $('planDieta').addEventListener('change', renderRecipes);
+    $('planObj').addEventListener('change', renderRecipes);
+    $('mealChips').addEventListener('click', (e) => {
+      const btn = e.target.closest('.chip');
+      if (!btn) return;
+      if (btn.id === 'chipOnlyMatch') {
+        onlyMatchedRecipes = !onlyMatchedRecipes;
+        btn.classList.toggle('active', onlyMatchedRecipes);
+      } else {
+        filterMeal = btn.dataset.meal;
+        $('mealChips').querySelectorAll('.chip[data-meal]').forEach((c) => c.classList.toggle('active', c === btn));
+      }
+      renderRecipes();
+    });
 
-        let allOffers = [];
-        let cart = JSON.parse(localStorage.getItem(STORAGE_CART) || '[]');
+    // Generador Plan Semanal
+    function renderWeeklyPlan() {
+      if (!weeklyPlan) {
+        $('planContainer').innerHTML = '';
+        $('btnPlanToCart').style.display = 'none';
+        return;
+      }
+      $('btnPlanToCart').style.display = 'inline-flex';
+      const dias = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+      $('planContainer').innerHTML = weeklyPlan.map((d, idx) => `
+        <div class="plan-day">
+          <h4>${dias[idx]} · ${d.des.kcal + d.com.kcal + d.cen.kcal} kcal · ${d.des.p + d.com.p + d.cen.p}g prot</h4>
+          <div class="plan-meal"><span>🌅 ${d.des.n}</span><b>${d.des.p}g P</b></div>
+          <div class="plan-meal"><span>🍽️ ${d.com.n}</span><b>${d.com.p}g P</b></div>
+          <div class="plan-meal"><span>🌙 ${d.cen.n}</span><b>${d.cen.p}g P</b></div>
+        </div>
+      `).join('');
+    }
 
-        const loaderEl = document.getElementById('loader');
-        const containerEl = document.getElementById('ofertas-container');
-        const searchInput = document.getElementById('search-input');
-        const superFilter = document.getElementById('super-filter');
-        const sortSelect = document.getElementById('sort-select');
-        const resultsCount = document.getElementById('results-count');
+    $('btnGenPlan').addEventListener('click', () => {
+      const dieta = $('planDieta').value;
+      const obj = $('planObj').value;
+      const pool = (tipo) => {
+        let p = RECETAS.filter((r) => r.tipo === tipo && (dieta === 'ALL' || r.dietas.includes(dieta)) && (obj === 'ALL' || r.obj.includes(obj)));
+        if (p.length < 7) p = RECETAS.filter((r) => r.tipo === tipo);
+        return p.map((r) => ({ ...r, score: matchOfertasReceta(r).length + Math.random() * 1.5 }))
+          .sort((a, b) => b.score - a.score);
+      };
+      const des = pool('desayuno'), com = pool('comida'), cen = pool('cena');
+      weeklyPlan = Array.from({ length: 7 }, (_, i) => ({
+        des: des[i % des.length],
+        com: com[i % com.length],
+        cen: cen[i % cen.length]
+      }));
+      localStorage.setItem('fitcart_plan_v4', JSON.stringify(weeklyPlan));
+      $('planContainer').style.display = 'block';
+      $('btnTogglePlan').textContent = 'Ocultar';
+      renderWeeklyPlan();
+      showToast('✨ Plan de 7 días generado con ofertas');
+    });
 
-        function applyTheme(theme) {
-            const next = theme || localStorage.getItem(STORAGE_THEME) || 'light';
-            document.documentElement.setAttribute('data-theme', next);
-            localStorage.setItem(STORAGE_THEME, next);
-        }
+    $('btnTogglePlan').addEventListener('click', () => {
+      const box = $('planContainer');
+      const hidden = box.style.display === 'none';
+      box.style.display = hidden ? 'block' : 'none';
+      $('btnTogglePlan').textContent = hidden ? 'Ocultar' : 'Mostrar';
+    });
 
-        function parsePrice(value) {
-            if (value === null || value === undefined || value === '') return null;
-            const num = parseFloat(String(value).replace(',', '.').replace(/[^0-9.]/g, ''));
-            return Number.isFinite(num) ? num : null;
-        }
+    $('btnPlanToCart').addEventListener('click', () => {
+      if (!weeklyPlan) return;
+      weeklyPlan.forEach((d) => {
+        [d.des, d.com, d.cen].forEach((r) => addRecipeToCart(r.id));
+      });
+      showToast('🛒 Todos los ingredientes del plan en tu Cesta');
+    });
 
-        function formatPrice(num) {
-            return num.toFixed(2).replace('.', ',') + '€';
-        }
+    // =========================================================================
+    // CESTA DE LA COMPRA
+    // =========================================================================
+    function updateCartBadges() {
+      const totalQty = cart.reduce((s, c) => s + c.qty, 0);
+      $('statCartCount').textContent = totalQty;
+      const badge = $('cartNavBadge');
+      badge.textContent = totalQty;
+      badge.classList.toggle('show', totalQty > 0);
+    }
 
-        function getDiscountPercent(actual, anterior) {
-            if (!actual || !anterior || anterior <= actual) return 0;
-            return Math.round(((anterior - actual) / anterior) * 100);
-        }
+    function renderCart() {
+      const totalQty = cart.reduce((s, c) => s + c.qty, 0);
+      const totalEur = cart.reduce((s, c) => s + (c.price * c.qty), 0);
+      const totalSav = cart.reduce((s, c) => s + (c.savings * c.qty), 0);
 
-        function getSuperLogo(supermercado = '') {
-            const name = supermercado.toLowerCase();
-            if (name.includes('lidl')) {
-                return 'https://upload.wikimedia.org/wikipedia/commons/3/34/Lidl-Logo.svg';
-            }
-            if (name.includes('dia')) {
-                return 'https://upload.wikimedia.org/wikipedia/commons/9/94/DIA_logo.svg';
-            }
-            return null;
-        }
+      $('cartItemsTotal').textContent = totalQty;
+      $('cartPriceTotal').textContent = fmtEur(totalEur);
+      $('cartSavingsTotal').textContent = fmtEur(totalSav);
 
-        function getOfferId(item) {
-            return `${item.supermercado || ''}::${item.producto || ''}::${item.precio_actual || ''}`;
-        }
+      if (!cart.length) {
+        $('cartList').innerHTML = `<div class="empty-state">Tu cesta está vacía. Añade ofertas o ingredientes de recetas.</div>`;
+        return;
+      }
 
-        function saveCart() {
-            localStorage.setItem(STORAGE_CART, JSON.stringify(cart));
-            updateCartBadge();
-        }
+      $('cartList').innerHTML = cart.map((c, idx) => `
+        <div class="cart-item ${c.done ? 'done' : ''}">
+          <input type="checkbox" class="cart-check" ${c.done ? 'checked' : ''} onchange="toggleCartDone(${idx})" />
+          <div class="cart-info">
+            <div class="cart-name">${c.name}</div>
+            <div style="font-size:0.75rem; color:var(--muted);">
+              ${c.super} ${c.price > 0 ? '· ' + fmtEur(c.price * c.qty) : ''}
+            </div>
+          </div>
+          <div class="qty-box">
+            <button class="qty-btn" onclick="changeCartQty(${idx}, -1)">-</button>
+            <span style="min-width:18px;text-align:center;font-weight:700;">${c.qty}</span>
+            <button class="qty-btn" onclick="changeCartQty(${idx}, 1)">+</button>
+          </div>
+        </div>
+      `).join('');
+    }
 
-        function updateCartBadge() {
-            const totalUnits = cart.reduce((acc, i) => acc + i.qty, 0);
-            document.getElementById('cart-badge').textContent = totalUnits;
-        }
+    window.toggleCartDone = (idx) => { cart[idx].done = !cart[idx].done; saveCart(); renderCart(); };
+    window.changeCartQty = (idx, delta) => {
+      cart[idx].qty += delta;
+      if (cart[idx].qty <= 0) cart.splice(idx, 1);
+      saveCart(); renderCart();
+    };
 
-        function addToCart(item) {
-            const id = getOfferId(item);
-            const existing = cart.find(c => c.id === id);
-            if (existing) {
-                existing.qty += 1;
-            } else {
-                cart.push({
-                    id,
-                    supermercado: item.supermercado || 'Supermercado',
-                    producto: item.producto || 'Producto',
-                    precio_actual: parsePrice(item.precio_actual) || 0,
-                    precio_anterior: parsePrice(item.precio_anterior),
-                    qty: 1
-                });
-            }
-            saveCart();
-            renderOffers();
-            renderCart();
-        }
+    $('btnAddCustom').addEventListener('click', () => {
+      const val = $('customCartInput').value.trim();
+      if (!val) return;
+      cart.push({ id: 'man_' + Date.now(), name: val, super: 'Manual', price: 0, savings: 0, qty: 1, done: false });
+      $('customCartInput').value = '';
+      saveCart(); renderCart();
+      showToast('➕ Añadido a la cesta');
+    });
 
-        function changeCartQty(id, delta) {
-            const idx = cart.findIndex(c => c.id === id);
-            if (idx === -1) return;
-            cart[idx].qty += delta;
-            if (cart[idx].qty <= 0) cart.splice(idx, 1);
-            saveCart();
-            renderOffers();
-            renderCart();
-        }
+    $('btnClearBought').addEventListener('click', () => {
+      cart = cart.filter((c) => !c.done);
+      saveCart(); renderCart();
+      showToast('🧹 Comprados eliminados');
+    });
 
-        function populateSuperFilter(data) {
-            const supers = [...new Set(data.map(i => (i.supermercado || '').trim()).filter(Boolean))];
-            superFilter.innerHTML = '<option value="all">Todos los supermercados</option>';
-            supers.forEach(s => {
-                const opt = document.createElement('option');
-                opt.value = s.toLowerCase();
-                opt.textContent = s;
-                superFilter.appendChild(opt);
-            });
-        }
+    $('btnClearAll').addEventListener('click', () => {
+      if (!cart.length) return;
+      cart = [];
+      saveCart(); renderCart();
+      showToast('🗑️ Cesta vaciada');
+    });
 
-        function renderOffers() {
-            const query = searchInput.value.trim().toLowerCase();
-            const selectedSuper = superFilter.value;
-            const sortBy = sortSelect.value;
+    $('btnShareCart').addEventListener('click', async () => {
+      if (!cart.length) return showToast('La cesta está vacía');
+      const lines = cart.filter((c) => !c.done).map((c) => `- ${c.qty}x ${c.name} (${c.super}${c.price ? ' ' + fmtEur(c.price) : ''})`);
+      const txt = `🛒 Lista FitCart España:\n${lines.join('\n')}`;
+      if (navigator.share) {
+        try { await navigator.share({ title: 'Lista FitCart', text: txt }); return; } catch (_) {}
+      }
+      await navigator.clipboard.writeText(txt).catch(() => {});
+      showToast('📋 Lista copiada al portapapeles');
+    });
 
-            let filtered = allOffers.filter(item => {
-                const matchText = (item.producto || '').toLowerCase().includes(query);
-                const matchSuper = selectedSuper === 'all' || (item.supermercado || '').toLowerCase() === selectedSuper;
-                return matchText && matchSuper;
-            });
+    // =========================================================================
+    // GYM: TEMPORIZADOR, RUTINAS, 1RM Y CALCULADORA
+    // =========================================================================
+    let timerSeconds = 90;
+    let timerDefault = 90;
+    let timerInterval = null;
 
-            if (sortBy === 'price-asc') {
-                filtered.sort((a, b) => (parsePrice(a.precio_actual) ?? Infinity) - (parsePrice(b.precio_actual) ?? Infinity));
-            } else if (sortBy === 'discount-desc') {
-                filtered.sort((a, b) =>
-                    getDiscountPercent(parsePrice(b.precio_actual), parsePrice(b.precio_anterior)) -
-                    getDiscountPercent(parsePrice(a.precio_actual), parsePrice(a.precio_anterior))
-                );
-            }
+    function updateTimerUI() {
+      const m = String(Math.floor(timerSeconds / 60)).padStart(2, '0');
+      const s = String(timerSeconds % 60).padStart(2, '0');
+      $('timerDisplay').textContent = `${m}:${s}`;
+    }
 
-            resultsCount.textContent = `${filtered.length} oferta${filtered.length === 1 ? '' : 's'} mostrada${filtered.length === 1 ? '' : 's'}`;
-            containerEl.innerHTML = '';
+    window.setTimer = (sec) => {
+      clearInterval(timerInterval);
+      timerInterval = null;
+      timerSeconds = sec;
+      timerDefault = sec;
+      $('btnTimerToggle').textContent = '▶ Iniciar';
+      updateTimerUI();
+    };
 
-            if (filtered.length === 0) {
-                containerEl.innerHTML = '<p style="text-align:center; grid-column: 1 / -1; color: var(--muted);">No se encontraron ofertas con estos filtros.</p>';
-                return;
-            }
+    window.toggleTimer = () => {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+        $('btnTimerToggle').textContent = '▶ Seguir';
+      } else {
+        $('btnTimerToggle').textContent = '⏸ Pausar';
+        timerInterval = setInterval(() => {
+          timerSeconds--;
+          updateTimerUI();
+          if (timerSeconds <= 0) {
+            clearInterval(timerInterval);
+            timerInterval = null;
+            $('btnTimerToggle').textContent = '▶ Iniciar';
+            if (navigator.vibrate) navigator.vibrate([250, 100, 250, 100, 350]);
+            showToast('🔔 ¡Descanso terminado! A por la serie');
+          }
+        }, 1000);
+      }
+    };
 
-            filtered.forEach(item => {
-                const card = document.createElement('div');
-                card.className = 'oferta-card';
+    window.resetTimer = () => window.setTimer(timerDefault);
 
-                const actual = parsePrice(item.precio_actual);
-                const anterior = parsePrice(item.precio_anterior);
-                const discount = getDiscountPercent(actual, anterior);
-                const logo = getSuperLogo(item.supermercado);
-                const inCart = cart.find(c => c.id === getOfferId(item));
+    window.loadRoutine = (key) => {
+      const exs = RUTINAS[key] || [];
+      $('routinePreview').innerHTML = exs.map((ex) =>
+        `<button class="chip" style="margin:3px;" onclick="pickExercise('${ex}')">+ ${ex}</button>`
+      ).join('');
+    };
 
-                card.innerHTML = `
-                    <div class="card-top">
-                        ${logo
-                            ? `<img src="${logo}" alt="${item.supermercado}" class="super-logo">`
-                            : `<span class="super-badge">${item.supermercado || 'Oferta'}</span>`}
-                        ${discount > 0 ? `<span class="discount-badge">-${discount}%</span>` : ''}
-                    </div>
-                    <div class="producto-nombre"></div>
-                    <div class="precio-container">
-                        ${anterior !== null ? `<span class="precio-anterior">${formatPrice(anterior)}</span>` : '<span></span>'}
-                        <span class="precio-actual">${actual !== null ? formatPrice(actual) : `${item.precio_actual}€`}</span>
-                    </div>
-                    ${item.vigencia ? `<div class="vigencia">Válido hasta: ${item.vigencia}</div>` : ''}
-                    <button class="add-btn ${inCart ? 'in-cart' : ''}">
-                        ${inCart ? `En cesta (${inCart.qty}) · Añadir otro` : '+ Añadir a la cesta'}
-                    </button>
-                `;
+    window.pickExercise = (name) => {
+      $('gymExercise').value = name;
+      $('gymExercise').focus();
+    };
 
-                card.querySelector('.producto-nombre').textContent = item.producto || 'Sin nombre';
-                card.querySelector('.add-btn').addEventListener('click', () => addToCart(item));
-                containerEl.appendChild(card);
-            });
-        }
+    $('btnAddGym').addEventListener('click', () => {
+      const ex = $('gymExercise').value.trim();
+      const sets = Number($('gymSets').value) || 1;
+      const reps = Number($('gymReps').value) || 1;
+      const weight = Number($('gymWeight').value) || 0;
+      if (!ex) return showToast('Escribe el nombre del ejercicio');
+      const oneRM = Math.round(weight * (1 + reps / 30));
+      const vol = Math.round(sets * reps * weight);
+      gymLogs.unshift({
+        id: Date.now(),
+        date: new Date().toLocaleDateString('es-ES', { day: '2-digit', month: 'short' }),
+        ex, sets, reps, weight, oneRM, vol
+      });
+      saveGym();
+      renderGymLogs();
+      showToast(`💪 ${ex} guardado (1RM est: ${oneRM} kg)`);
+    });
 
-        function renderCart() {
-            const cartContainer = document.getElementById('cart-container');
-            const summaryEl = document.getElementById('cart-summary');
-            cartContainer.innerHTML = '';
+    function renderGymLogs() {
+      if (!gymLogs.length) {
+        $('gymLogsList').innerHTML = `<div class="empty-state" style="padding:18px;">Aún no hay series registradas.</div>`;
+        return;
+      }
+      const bestPR = {};
+      gymLogs.forEach((l) => {
+        const k = norm(l.ex);
+        bestPR[k] = Math.max(bestPR[k] || 0, l.oneRM || 0);
+      });
+      $('gymLogsList').innerHTML = gymLogs.slice(0, 40).map((l, idx) => {
+        const isPR = l.oneRM > 0 && l.oneRM === bestPR[norm(l.ex)];
+        return `
+          <div class="gym-log-item">
+            <div>
+              <div style="font-weight:700; font-size:0.88rem;">
+                ${l.ex} ${isPR ? '<span class="pr-badge">🏆 PR</span>' : ''}
+              </div>
+              <div style="font-size:0.75rem; color:var(--muted);">
+                ${l.date} · ${l.sets}×${l.reps} con ${l.weight} kg · Vol: ${l.vol} kg · 1RM: <b>${l.oneRM} kg</b>
+              </div>
+            </div>
+            <button class="btn btn-sm btn-danger" onclick="delGymLog(${idx})">✕</button>
+          </div>
+        `;
+      }).join('');
+    }
 
-            if (cart.length === 0) {
-                cartContainer.innerHTML = '<p style="text-align:center; color: var(--muted); margin-top: 2rem;">Tu cesta está vacía. Añade productos desde la pestaña de Ofertas.</p>';
-                summaryEl.style.display = 'none';
-                return;
-            }
+    window.delGymLog = (idx) => { gymLogs.splice(idx, 1); saveGym(); renderGymLogs(); };
+    window.clearGymLogs = () => { gymLogs = []; saveGym(); renderGymLogs(); showToast('Historial limpiado'); };
 
-            let total = 0;
-            let savings = 0;
+    window.calcMacros = () => {
+      const kg = Number($('calcWeight').value) || 75;
+      const g = $('calcGoal').value;
+      const kcal = Math.round(kg * (g === 'def' ? 27 : g === 'vol' ? 36 : 31));
+      const prot = Math.round(kg * (g === 'def' ? 2.1 : 1.9));
+      const fat = Math.round(kg * 0.85);
+      const carb = Math.max(50, Math.round((kcal - prot * 4 - fat * 9) / 4));
+      $('calcResult').innerHTML = `Objetivo diario estimado: <b>${kcal} kcal</b> · 🥩 ${prot}g Prot · 🍚 ${carb}g Carb · 🥑 ${fat}g Grasa`;
+    };
 
-            cart.forEach(item => {
-                total += item.precio_actual * item.qty;
-                if (item.precio_anterior && item.precio_anterior > item.precio_actual) {
-                    savings += (item.precio_anterior - item.precio_actual) * item.qty;
-                }
-
-                const row = document.createElement('div');
-                row.className = 'cart-item';
-                row.innerHTML = `
-                    <div>
-                        <div style="font-weight:600;"></div>
-                        <div style="font-size:0.85rem; color: var(--muted);">
-                            ${item.supermercado} · ${formatPrice(item.precio_actual)}/ud
-                        </div>
-                    </div>
-                    <div class="cart-qty">
-                        <button class="qty-btn" data-delta="-1">−</button>
-                        <strong>${item.qty}</strong>
-                        <button class="qty-btn" data-delta="1">+</button>
-                    </div>
-                `;
-                row.querySelector('div > div').textContent = item.producto;
-                row.querySelectorAll('.qty-btn').forEach(btn => {
-                    btn.addEventListener('click', () => changeCartQty(item.id, Number(btn.dataset.delta)));
-                });
-                cartContainer.appendChild(row);
-            });
-
-            document.getElementById('cart-total').textContent = formatPrice(total);
-            document.getElementById('cart-savings').textContent = formatPrice(savings);
-            summaryEl.style.display = 'flex';
-        }
-
-        function loadOffers() {
-            loaderEl.style.display = 'block';
-            loaderEl.style.color = 'var(--muted)';
-            loaderEl.textContent = 'Cargando ofertas desde GitHub...';
-            containerEl.innerHTML = '';
-
-            fetch(`ofertas.json?t=${Date.now()}`)
-                .then(response => {
-                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-                    return response.json();
-                })
-                .then(data => {
-                    loaderEl.style.display = 'none';
-                    allOffers = Array.isArray(data) ? data : [];
-                    if (allOffers.length === 0) {
-                        containerEl.innerHTML = '<p style="text-align:center; grid-column: 1 / -1;">No se encontraron ofertas en esta ejecución.</p>';
-                        resultsCount.textContent = '0 ofertas';
-                        return;
-                    }
-                    populateSuperFilter(allOffers);
-                    renderOffers();
-                })
-                .catch(error => {
-                    console.error('Error cargando ofertas:', error);
-                    loaderEl.textContent = 'Error al cargar ofertas.json. Asegúrate de que el workflow haya terminado correctamente al menos una vez.';
-                    loaderEl.style.color = 'var(--danger)';
-                });
-        }
-
-        // Eventos UI
-        document.getElementById('btn-theme').addEventListener('click', () => {
-            const current = document.documentElement.getAttribute('data-theme');
-            applyTheme(current === 'dark' ? 'light' : 'dark');
-        });
-
-        document.getElementById('btn-reload').addEventListener('click', loadOffers);
-        searchInput.addEventListener('input', renderOffers);
-        superFilter.addEventListener('change', renderOffers);
-        sortSelect.addEventListener('change', renderOffers);
-
-        document.getElementById('btn-clear-cart').addEventListener('click', () => {
-            cart = [];
-            saveCart();
-            renderOffers();
-            renderCart();
-        });
-
-        document.querySelectorAll('.nav-btn').forEach(btn => {
-            btn.addEventListener('click', () => {
-                document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
-                document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
-                btn.classList.add('active');
-                document.getElementById(`view-${btn.dataset.view}`).classList.add('active');
-            });
-        });
-
-        // Arranque
-        applyTheme();
-        updateCartBadge();
-        renderCart();
-        loadOffers();
-    </script>
+    // =========================================================================
+    // ARRANQUE INICIAL
+    // =========================================================================
+    updateCartBadges();
+    renderWeeklyPlan();
+    renderGymLogs();
+    calcMacros();
+    cargarOfertas();
+  </script>
 </body>
 </html>
