@@ -1,0 +1,9 @@
+{
+  "name": "FitCart España",
+  "short_name": "FitCart",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#090d16",
+  "theme_color": "#0b1120",
+  "description": "Ofertas reales de supermercados, 100 recetas fitness, planificador semanal y gym."
+}

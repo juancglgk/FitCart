@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0b1120" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>FitCart España — Ofertas, 100 Recetas & Gym</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #10b981;
+      --primary-dark: #059669;
+      --accent: #6366f1;
+      --danger: #ef4444;
+      --shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+    }
+    body.dark {
+      --bg: #090d16;
+      --surface: #111827;
+      --surface-2: #1f2937;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #1e293b;
+      --shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 92px; transition: background 0.2s, color 0.2s; }
+
+    header {
+      background: linear-gradient(135deg, #0b1120 0%, #172554 65%, #064e3b 100%);
+      color: #fff; padding: 14px 16px 15px; position: sticky; top: 0; z-index: 30;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.25);
+    }
+    .header-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-logo {
+      width: 38px; height: 38px; border-radius: 12px;
+      background: linear-gradient(135deg, #10b981, #059669);
+      display: flex; align-items: center; justify-content: center; font-size: 19px;
+      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.45);
+    }
+    header h1 { font-size: 19px; font-weight: 800; letter-spacing: -0.4px; }
+    header p { font-size: 11px; color: #cbd5e1; }
+    .header-actions { display: flex; gap: 6px; align-items: center; }
+    .icon-btn {
+      background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.18);
+      color: #fff; border-radius: 10px; padding: 6px 10px; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+    .kpi {
+      background: rgba(255,255,255,0.09); border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 12px; padding: 7px 8px; text-align: center;
+    }
+    .kpi strong { display: block; font-size: 14.5px; color: #34d399; font-weight: 800; }
+    .kpi span { font-size: 10px; color: #cbd5e1; text-transform: uppercase; letter-spacing: 0.3px; font-weight: 600; }
+
+    main { max-width: 680px; margin: 0 auto; padding: 14px; }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+      padding: 15px; margin-bottom: 12px; box-shadow: var(--shadow);
+    }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .wrap { flex-wrap: wrap; }
+
+    .sync-banner {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.25);
+      border-radius: 13px; padding: 9px 12px; margin-bottom: 11px; font-size: 12px; font-weight: 600;
+    }
+    .btn-sm {
+      border: none; border-radius: 9px; padding: 6px 11px; font-size: 11.5px; font-weight: 700;
+      cursor: pointer; background: var(--primary); color: #fff; white-space: nowrap;
+    }
+    .btn-ghost {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+    }
+
+    .search-row { display: flex; gap: 8px; margin-bottom: 9px; }
+    input[type="text"], input[type="number"], select {
+      width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); font-size: 13.5px; outline: none;
+    }
+    input:focus, select:focus { border-color: var(--primary); }
+
+    .scroll-x { display: flex; gap: 7px; overflow-x: auto; padding: 3px 0 9px; scrollbar-width: none; }
+    .scroll-x::-webkit-scrollbar { display: none; }
+    .chip {
+      border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+      padding: 7px 13px; border-radius: 999px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;
+    }
+    .chip.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .chip-dark.active { background: #1e293b; border-color: #334155; color: #fff; }
+
+    .badge {
+      display: inline-flex; align-items: center; font-size: 10px; font-weight: 800;
+      padding: 3px 8px; border-radius: 7px; text-transform: uppercase; letter-spacing: 0.3px;
+    }
+    .sup-lidl { background: #dbeafe; color: #1d4ed8; }
+    .sup-dia { background: #fee2e2; color: #b91c1c; }
+    .sup-carrefour { background: #e0e7ff; color: #3730a3; }
+    .sup-mercadona { background: #dcfce7; color: #15803d; }
+    .sup-aldi { background: #fef3c7; color: #b45309; }
+    .sup-other { background: #e2e8f0; color: #334155; }
+    .badge-tag { background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
+    .badge-dto {
+      background: linear-gradient(135deg, #f43f5e, #e11d48); color: #fff;
+      padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 800;
+    }
+    .badge-folleto {
+      background: rgba(99, 102, 241, 0.12); color: var(--accent);
+      padding: 3px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700;
+    }
+    .badge-kg {
+      background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
+      padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 600;
+    }
+
+    .prod-title { font-size: 15px; font-weight: 700; margin: 8px 0 6px; line-height: 1.35; }
+    .price { font-size: 19px; font-weight: 800; color: var(--primary); }
+    .old-price { font-size: 12.5px; color: var(--muted); text-decoration: line-through; margin-left: 6px; }
+    .details {
+      margin-top: 11px; padding-top: 11px; border-top: 1px dashed var(--border);
+      display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--muted);
+    }
+    .detail-box {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 8px 10px; color: var(--text);
+    }
+
+    .planner-hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+      color: #fff; border-radius: 18px; padding: 15px; margin-bottom: 13px;
+    }
+    .planner-hero h3 { font-size: 15.5px; font-weight: 800; margin-bottom: 4px; }
+    .planner-hero p { font-size: 12px; color: #cbd5e1; margin-bottom: 10px; line-height: 1.4; }
+    .btn-block {
+      width: 100%; border: none; border-radius: 12px; padding: 11px; font-size: 13.5px;
+      font-weight: 800; cursor: pointer; background: linear-gradient(135deg, #10b981, #059669); color: #fff;
+    }
+
+    .macro-row { display: flex; gap: 6px; flex-wrap: wrap; margin: 7px 0; }
+    .macro-pill {
+      background: var(--surface-2); border: 1px solid var(--border);
+      padding: 3px 8px; border-radius: 7px; font-size: 11px; font-weight: 700;
+    }
+    .ing-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      font-size: 12px; padding: 6px 9px; border-radius: 9px; margin-top: 4px;
+    }
+    .ing-sale { background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.3); font-weight: 600; }
+    .ing-std { background: var(--surface-2); color: var(--muted); }
+    .star { color: #f59e0b; font-weight: 800; margin-right: 3px; }
+
+    .section-title { font-size: 16px; font-weight: 800; margin: 10px 0 8px; }
+    .muted { font-size: 12.5px; color: var(--muted); }
+
+    .summary-card {
+      background: linear-gradient(135deg, #059669, #10b981); color: #fff;
+      border-radius: 16px; padding: 15px; margin-bottom: 13px;
+    }
+    .gym-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+    .gym-form { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 6px; }
+    .input-lbl { display: block; font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+    .btn-del { background: none; border: none; color: var(--danger); font-weight: 700; cursor: pointer; font-size: 13px; }
+
+    nav {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: var(--surface); border-top: 1px solid var(--border);
+      display: flex; padding: 8px 4px 11px; z-index: 30;
+    }
+    nav button {
+      flex: 1; background: none; border: none; color: var(--muted);
+      font-size: 11.5px; font-weight: 700; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+    }
+    nav button.active { color: var(--primary); }
+    nav button span.ico { font-size: 19px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-top">
+      <div class="brand">
+        <div class="brand-logo">🥗</div>
+        <div>
+          <h1>FitCart España</h1>
+          <p>Ofertas reales • 100 Recetas • Plan Semanal • Gym</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="icon-btn" onclick="cargarOfertasAuto(true)" title="Refrescar ofertas">🔄</button>
+        <button class="icon-btn" onclick="toggleDark()" id="btn-theme" title="Modo oscuro/claro">🌙</button>
+      </div>
+    </div>
+    <div class="kpi-grid" id="kpis"></div>
+  </header>
+
+  <main id="app"></main>
+
+  <nav>
+    <button class="active" id="nav-ofertas" onclick="setTab('ofertas')"><span class="ico">🏷️</span>Ofertas</button>
+    <button id="nav-recetas" onclick="setTab('recetas')"><span class="ico">🍳</span>Recetas</button>
+    <button id="nav-lista" onclick="setTab('lista')"><span class="ico">🛍️</span>Cesta (<span id="badge-cesta">0</span>)</button>
+    <button id="nav-gym" onclick="setTab('gym')"><span class="ico">🏋️</span>Gym</button>
+  </nav>
+
+  <script>
+    const OFERTAS_DEFAULT = [{"id": "ES_Lidl_1", "region": "ES", "super": "Lidl", "supermercado": "Lidl", "producto": "Pechuga de pavo en lonchas (200 g)", "precio": 2.69, "precioSocio": 1.99, "precioAnterior": 2.69, "precioPorKg": 9.95, "descuentoPct": 26, "ahorro": 0.7, "unidad": "pack", "tag": "proteina", "folleto": "Folleto Semanal Lidl", "validez": "Oferta semanal activa"}, {"id": "ES_Lidl_2", "region": "ES", "super": "Lidl", "supermercado": "Lidl", "producto": "Tomate cherry pera (500 g)", "precio": 1.95, "precioSocio": 1.29, "precioAnterior": 1.95, "precioPorKg": 2.58, "descuentoPct": 34, "ahorro": 0.66, "unidad": "pack", "tag": "verdura", "folleto": "Folleto Semanal Lidl", "validez": "Oferta semanal activa"}, {"id": "ES_DIA_3", "region": "ES", "super": "DIA", "supermercado": "DIA", "producto": "Mejillones en salsa marinera Mari Marinera (659 g)", "precio": 6.59, "precioSocio": 4.89, "precioAnterior": 6.59, "precioPorKg": 7.42, "descuentoPct": 26, "ahorro": 1.7, "unidad": "ud", "tag": "proteina", "folleto": "Folleto Semanal DIA", "validez": "Oferta semanal activa"}, {"id": "ES_Lidl_4", "region": "ES", "super": "Lidl", "supermercado": "Lidl", "producto": "Lomo de salmón ahumado (150 g)", "precio": 5.99, "precioSocio": 4.49, "precioAnterior": 5.99, "precioPorKg": 29.93, "descuentoPct": 25, "ahorro": 1.5, "unidad": "pack", "tag": "proteina", "folleto": "Especial Frescos Lidl", "validez": "Oferta semanal activa"}, {"id": "ES_DIA_5", "region": "ES", "super": "DIA", "supermercado": "DIA", "producto": "Crema de calabaza Dia Al Punto (490 ml)", "precio": 1.69, "precioSocio": 1.27, "precioAnterior": 1.69, "precioPorKg": 2.59, "descuentoPct": 25, "ahorro": 0.42, "unidad": "ud", "tag": "verdura", "folleto": "Folleto Semanal DIA", "validez": "Oferta semanal activa"}, {"id": "ES_Lidl_6", "region": "ES", "super": "Lidl", "supermercado": "Lidl", "producto": "Kiwi amarillo (700 g)", "precio": 3.99, "precioSocio": 2.99, "precioAnterior": 3.99, "precioPorKg": 4.27, "descuentoPct": 25, "ahorro": 1.0, "unidad": "pack", "tag": "verdura", "folleto": "Folleto Semanal Lidl", "validez": "Oferta semanal activa"}, {"id": "ES_Lidl_7", "region": "ES", "super": "Lidl", "supermercado": "Lidl", "producto": "Pan campeón del mundo multisemillas", "precio": 2.49, "precioSocio": 1.85, "precioAnterior": 2.49, "precioPorKg": null, "descuentoPct": 26, "ahorro": 0.64, "unidad": "ud", "tag": "carbo", "folleto": "Folleto Semanal Lidl", "validez": "Oferta semanal activa"}, {"id": "ES_DIA_8", "region": "ES", "super": "DIA", "supermercado": "DIA", "producto": "Chipirones rellenos Dia Mari Marinera (729 g)", "precio": 7.29, "precioSocio": 5.4, "precioAnterior": 7.29, "precioPorKg": 7.41, "descuentoPct": 26, "ahorro": 1.89, "unidad": "ud", "tag": "proteina", "folleto": "Folleto Semanal DIA", "validez": "Oferta semanal activa"}, {"id": "ES_Lidl_9", "region": "ES", "super": "Lidl", "supermercado": "Lidl", "producto": "Vemondo Bebida de almendras sin azúcar (1 L)", "precio": 1.65, "precioSocio": 1.29, "precioAnterior": 1.65, "precioPorKg": 1.29, "descuentoPct": 22, "ahorro": 0.36, "unidad": "l", "tag": "lacteo", "folleto": "Folleto Semanal Lidl", "validez": "Oferta semanal activa"}, {"id": "ES_Lidl_10", "region": "ES", "super": "Lidl", "supermercado": "Lidl", "producto": "Cuña de queso de oveja curado (250 g)", "precio": 3.99, "precioSocio": 3.99, "precioAnterior": null, "precioPorKg": 15.96, "descuentoPct": 0, "ahorro": 0.0, "unidad": "ud", "tag": "lacteo", "folleto": "Especial Quesos Lidl", "validez": "Precio folleto (sin dto. anterior)"}, {"id": "ES_DIA_11", "region": "ES", "super": "DIA", "supermercado": "DIA", "producto": "Atún claro al natural pack 3x80 g", "precio": 3.25, "precioSocio": 2.49, "precioAnterior": 3.25, "precioPorKg": 14.82, "descuentoPct": 23, "ahorro": 0.76, "unidad": "pack", "tag": "proteina", "folleto": "Folleto Semanal DIA", "validez": "Oferta semanal activa"}, {"id": "ES_Lidl_12", "region": "ES", "super": "Lidl", "supermercado": "Lidl", "producto": "Pechuga de pollo fresca bandeja (500 g)", "precio": 4.29, "precioSocio": 3.49, "precioAnterior": 4.29, "precioPorKg": 6.98, "descuentoPct": 19, "ahorro": 0.8, "unidad": "pack", "tag": "proteina", "folleto": "Folleto Semanal Lidl", "validez": "Oferta semanal activa"}];
+    const RECETAS_REPO = [{"id": "r1", "nombre": "Porridge de avena, plátano y canela", "tipo": "desayuno", "mins": 6, "kcal": 410, "prot": 16, "carb": 68, "grasa": 8, "dietas": ["equilibrada", "baja_grasa"], "objetivos": ["volumen", "mantenimiento"], "ingredientes": [{"nombre": "Copos de avena", "keywords": ["avena"], "peso": 3}, {"nombre": "Leche o bebida vegetal", "keywords": ["leche", "almendra", "soja", "avena"], "peso": 2}, {"nombre": "Plátano", "keywords": ["plátano", "platano"], "peso": 2}], "pasos": "Calienta la leche con 70 g de avena 2 min al microondas, mezcla bien y corona con plátano en rodajas y canela."}, {"id": "r2", "nombre": "Tostadas de pan integral con tomate rallado y pavo", "tipo": "desayuno", "mins": 5, "kcal": 320, "prot": 26, "carb": 36, "grasa": 7, "dietas": ["proteica", "baja_grasa", "equilibrada"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Pechuga de pavo en lonchas", "keywords": ["pavo"], "peso": 3}, {"nombre": "Pan integral o multisemillas", "keywords": ["pan", "multisemillas", "tostada"], "peso": 2.5}, {"nombre": "Tomate fresco", "keywords": ["tomate"], "peso": 1.5}, {"nombre": "Aceite de oliva virgen extra", "keywords": ["aceite"], "peso": 0.5}], "pasos": "Tuesta 2 rebanadas de pan, unta tomate rallado con un hilo de AOVE y coloca 80 g de pechuga de pavo."}, {"id": "r3", "nombre": "Tortilla francesa de 3 huevos con espinacas y queso", "tipo": "desayuno", "mins": 7, "kcal": 360, "prot": 28, "carb": 4, "grasa": 25, "dietas": ["keto", "proteica"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Huevos", "keywords": ["huevo"], "peso": 3}, {"nombre": "Espinacas frescas", "keywords": ["espinac"], "peso": 2}, {"nombre": "Queso rallado o oveja", "keywords": ["queso"], "peso": 2}, {"nombre": "Aceite de oliva", "keywords": ["aceite"], "peso": 0.5}], "pasos": "Saltea un puñado de espinacas 1 min, añade 3 huevos batidos y cuaja con queso fundido en el centro."}, {"id": "r4", "nombre": "Yogur griego o skyr con kiwi amarillo y avena", "tipo": "desayuno", "mins": 4, "kcal": 310, "prot": 22, "carb": 38, "grasa": 7, "dietas": ["proteica", "equilibrada"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Yogur proteico / skyr / griego", "keywords": ["yogur", "skyr", "kéfir", "kefir"], "peso": 3}, {"nombre": "Kiwi amarillo o verde", "keywords": ["kiwi"], "peso": 2.5}, {"nombre": "Copos de avena", "keywords": ["avena"], "peso": 1.5}], "pasos": "Sirve 200 g de yogur en un bol, añade 30 g de avena y 1-2 kiwis troceados."}, {"id": "r5", "nombre": "Tostada de aguacate y huevo a la plancha", "tipo": "desayuno", "mins": 8, "kcal": 430, "prot": 19, "carb": 32, "grasa": 25, "dietas": ["equilibrada", "proteica"], "objetivos": ["mantenimiento", "volumen"], "ingredientes": [{"nombre": "Huevos", "keywords": ["huevo"], "peso": 3}, {"nombre": "Aguacate", "keywords": ["aguacat"], "peso": 2.5}, {"nombre": "Pan integral o semillas", "keywords": ["pan", "multisemillas"], "peso": 2}], "pasos": "Machaca medio aguacate con limón y sal sobre pan tostado y coloca 2 huevos a la plancha encima."}, {"id": "r6", "nombre": "Batido proteico de bebida de almendras, plátano y avena", "tipo": "desayuno", "mins": 4, "kcal": 460, "prot": 28, "carb": 64, "grasa": 9, "dietas": ["proteica", "baja_grasa"], "objetivos": ["volumen", "mantenimiento"], "ingredientes": [{"nombre": "Bebida de almendras o leche", "keywords": ["almendra", "leche", "soja"], "peso": 2.5}, {"nombre": "Plátano", "keywords": ["plátano", "platano"], "peso": 2.5}, {"nombre": "Avena", "keywords": ["avena"], "peso": 2}], "pasos": "Bate 300 ml de bebida de almendras, 1 plátano, 50 g de avena y opcionalmente 1 cazo de proteína."}, {"id": "r7", "nombre": "Revuelto keto de huevos, jamón serrano y tomate cherry", "tipo": "desayuno", "mins": 8, "kcal": 390, "prot": 31, "carb": 6, "grasa": 27, "dietas": ["keto", "proteica"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Huevos", "keywords": ["huevo"], "peso": 3}, {"nombre": "Jamón serrano o ibérico", "keywords": ["jamón", "jamon", "ibérico", "iberico"], "peso": 2.5}, {"nombre": "Tomate cherry", "keywords": ["tomate"], "peso": 1.5}], "pasos": "Saltea los tomates cherry con tiras de jamón 2 min y cuaja 3 huevos removiendo a fuego suave."}, {"id": "r8", "nombre": "Tortitas rápidas de avena y huevo con fruta", "tipo": "desayuno", "mins": 10, "kcal": 420, "prot": 23, "carb": 52, "grasa": 12, "dietas": ["proteica", "equilibrada"], "objetivos": ["volumen", "mantenimiento"], "ingredientes": [{"nombre": "Huevos", "keywords": ["huevo"], "peso": 2.5}, {"nombre": "Copos de avena", "keywords": ["avena"], "peso": 3}, {"nombre": "Plátano o manzana", "keywords": ["plátano", "platano", "manzan", "fresa"], "peso": 2}], "pasos": "Tritura 2 huevos, 60 g de avena y medio plátano; cocina las tortitas 2 min por lado en sartén antiadherente."}, {"id": "r9", "nombre": "Kéfir con frutos rojos o fresas y nueces", "tipo": "desayuno", "mins": 4, "kcal": 290, "prot": 14, "carb": 22, "grasa": 16, "dietas": ["equilibrada", "keto"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Kéfir o yogur natural", "keywords": ["kéfir", "kefir", "yogur"], "peso": 3}, {"nombre": "Fresas o arándanos", "keywords": ["fresa", "arándan", "arandan", "frambues"], "peso": 2.5}], "pasos": "Sirve 250 ml de kéfir frío con un puñado de fresas troceadas y 20 g de nueces."}, {"id": "r10", "nombre": "Tostadas de salmón ahumado y queso fresco", "tipo": "desayuno", "mins": 6, "kcal": 390, "prot": 27, "carb": 30, "grasa": 17, "dietas": ["proteica", "equilibrada"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Salmón ahumado", "keywords": ["salmón", "salmon"], "peso": 3}, {"nombre": "Queso fresco o crema", "keywords": ["queso", "reques"], "peso": 2}, {"nombre": "Pan multisemillas", "keywords": ["pan", "multisemillas"], "peso": 2}], "pasos": "Unta queso fresco sobre el pan tostado, añade lonchas de salmón ahumado y pimienta negra."}, {"id": "r11", "nombre": "Huevos cocidos con aguacate y pimentón", "tipo": "desayuno", "mins": 10, "kcal": 370, "prot": 20, "carb": 5, "grasa": 30, "dietas": ["keto", "proteica"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Huevos", "keywords": ["huevo"], "peso": 3}, {"nombre": "Aguacate", "keywords": ["aguacat"], "peso": 2.5}, {"nombre": "Aceite de oliva", "keywords": ["aceite"], "peso": 0.5}], "pasos": "Cuece 3 huevos 9 minutos, pártelos por la mitad y sírvelos con medio aguacate, sal y pimentón dulce."}, {"id": "r12", "nombre": "Bocadillo fitness de lomo embuchado y tomate", "tipo": "desayuno", "mins": 5, "kcal": 410, "prot": 32, "carb": 42, "grasa": 11, "dietas": ["proteica", "baja_grasa"], "objetivos": ["mantenimiento", "volumen"], "ingredientes": [{"nombre": "Lomo embuchado o ibérico", "keywords": ["lomo", "ibérico", "iberico"], "peso": 3}, {"nombre": "Pan barra o integral", "keywords": ["pan"], "peso": 2.5}, {"nombre": "Tomate", "keywords": ["tomate"], "peso": 1.5}], "pasos": "Abre el pan, frota tomate maduro con una gota de AOVE y rellena con 80 g de lomo."}, {"id": "r13", "nombre": "Bol de requesón con manzana y canela", "tipo": "desayuno", "mins": 5, "kcal": 280, "prot": 24, "carb": 28, "grasa": 7, "dietas": ["proteica", "baja_grasa"], "objetivos": ["definicion"], "ingredientes": [{"nombre": "Requesón o queso batido", "keywords": ["reques", "queso", "yogur"], "peso": 3}, {"nombre": "Manzana", "keywords": ["manzan"], "peso": 2.5}], "pasos": "Mezcla 200 g de requesón con una manzana en dados y canela al gusto."}, {"id": "r14", "nombre": "Sándwich caliente de pavo y queso fundido", "tipo": "desayuno", "mins": 6, "kcal": 380, "prot": 30, "carb": 36, "grasa": 12, "dietas": ["proteica", "equilibrada"], "objetivos": ["mantenimiento", "volumen"], "ingredientes": [{"nombre": "Pechuga de pavo", "keywords": ["pavo"], "peso": 3}, {"nombre": "Queso en lonchas", "keywords": ["queso"], "peso": 2}, {"nombre": "Pan de molde integral", "keywords": ["pan"], "peso": 2}], "pasos": "Monta el sándwich con 3 lonchas de pavo y 1 de queso, y tuéstalo en sartén o sandwichera."}, {"id": "r15", "nombre": "Tostadas de atún natural y tomate picado", "tipo": "desayuno", "mins": 5, "kcal": 330, "prot": 31, "carb": 32, "grasa": 8, "dietas": ["proteica", "baja_grasa"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Atún al natural", "keywords": ["atún", "atun"], "peso": 3}, {"nombre": "Pan integral", "keywords": ["pan"], "peso": 2}, {"nombre": "Tomate", "keywords": ["tomate"], "peso": 1.5}], "pasos": "Mezcla 2 latas de atún escurridas con tomate en cubitos y repártelo sobre pan tostado."}, {"id": "r16", "nombre": "Huevos revueltos con champiñones y pavo", "tipo": "desayuno", "mins": 9, "kcal": 340, "prot": 33, "carb": 6, "grasa": 20, "dietas": ["keto", "proteica"], "objetivos": ["definicion"], "ingredientes": [{"nombre": "Huevos", "keywords": ["huevo"], "peso": 3}, {"nombre": "Pechuga de pavo", "keywords": ["pavo"], "peso": 2.5}, {"nombre": "Champiñones", "keywords": ["champi", "seta"], "peso": 2}], "pasos": "Saltea champiñones laminados 3 min, agrega pavo troceado y cuaja 3 huevos."}, {"id": "r17", "nombre": "Overnight oats de leche, yogur y pera", "tipo": "desayuno", "mins": 5, "kcal": 390, "prot": 20, "carb": 58, "grasa": 8, "dietas": ["equilibrada", "baja_grasa"], "objetivos": ["mantenimiento", "volumen"], "ingredientes": [{"nombre": "Copos de avena", "keywords": ["avena"], "peso": 3}, {"nombre": "Leche o bebida vegetal", "keywords": ["leche", "almendra", "soja"], "peso": 2}, {"nombre": "Pera o manzana", "keywords": ["pera", "manzan"], "peso": 2}], "pasos": "Deja la noche anterior 60 g de avena con 200 ml de leche y 1 yogur; añade pera troceada al despertar."}, {"id": "r18", "nombre": "Tostadas de boquerones en vinagre y tomate", "tipo": "desayuno", "mins": 6, "kcal": 410, "prot": 30, "carb": 34, "grasa": 15, "dietas": ["proteica", "equilibrada"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Boquerones en vinagre", "keywords": ["boquerón", "boqueron", "anchoa"], "peso": 3}, {"nombre": "Pan multisemillas", "keywords": ["pan", "multisemillas"], "peso": 2}, {"nombre": "Tomate", "keywords": ["tomate"], "peso": 1.5}], "pasos": "Tuesta el pan, ralla tomate encima y corona con boquerones en vinagre escurridos."}, {"id": "r19", "nombre": "Claras revueltas con avena salada y queso", "tipo": "desayuno", "mins": 8, "kcal": 370, "prot": 35, "carb": 36, "grasa": 9, "dietas": ["proteica", "baja_grasa"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Huevos o claras", "keywords": ["huevo", "clara"], "peso": 3}, {"nombre": "Avena", "keywords": ["avena"], "peso": 2}, {"nombre": "Queso ligero", "keywords": ["queso"], "peso": 1.5}], "pasos": "Cuaja las claras con un huevo entero y 40 g de avena hidratada; remata con queso rallado."}, {"id": "r20", "nombre": "Tostada de queso de oveja, miel ligera y nueces", "tipo": "desayuno", "mins": 5, "kcal": 450, "prot": 18, "carb": 42, "grasa": 23, "dietas": ["equilibrada"], "objetivos": ["volumen", "mantenimiento"], "ingredientes": [{"nombre": "Queso de oveja", "keywords": ["queso"], "peso": 3}, {"nombre": "Pan rústico o semillas", "keywords": ["pan"], "peso": 2.5}], "pasos": "Coloca lascas de queso de oveja sobre pan recién tostado y añade un hilo ligero de miel."}, {"id": "r21", "nombre": "Pollo a la plancha con arroz blanco y brócoli", "tipo": "comida", "mins": 20, "kcal": 590, "prot": 48, "carb": 72, "grasa": 10, "dietas": ["proteica", "baja_grasa", "equilibrada"], "objetivos": ["volumen", "mantenimiento"], "ingredientes": [{"nombre": "Pechuga de pollo", "keywords": ["pollo", "pechuga"], "peso": 3}, {"nombre": "Arroz", "keywords": ["arroz"], "peso": 2.5}, {"nombre": "Brócoli", "keywords": ["brócoli", "brocoli"], "peso": 2}], "pasos": "Cuece 100 g de arroz y brócoli al vapor. Marca 200 g de pechuga de pollo con ajo en polvo y limón."}, {"id": "r22", "nombre": "Salmón al horno con patata asada y espárragos", "tipo": "comida", "mins": 25, "kcal": 620, "prot": 40, "carb": 48, "grasa": 28, "dietas": ["proteica", "equilibrada"], "objetivos": ["mantenimiento", "volumen"], "ingredientes": [{"nombre": "Salmón fresco o lomo", "keywords": ["salmón", "salmon"], "peso": 3}, {"nombre": "Patatas", "keywords": ["patat"], "peso": 2.5}, {"nombre": "Espárragos o verdura verde", "keywords": ["espárrag", "esparrag", "judía", "brocoli"], "peso": 1.5}], "pasos": "Hornea las patatas en gajos 20 min a 200 °C; añade el salmón y espárragos los últimos 12 min."}, {"id": "r23", "nombre": "Pasta integral con atún y tomate triturado", "tipo": "comida", "mins": 16, "kcal": 580, "prot": 42, "carb": 76, "grasa": 11, "dietas": ["proteica", "baja_grasa", "equilibrada"], "objetivos": ["volumen", "mantenimiento"], "ingredientes": [{"nombre": "Pasta (macarrones/espaguetis)", "keywords": ["pasta", "macarr", "espaguet"], "peso": 3}, {"nombre": "Atún en conserva", "keywords": ["atún", "atun"], "peso": 3}, {"nombre": "Tomate triturado o frito", "keywords": ["tomate"], "peso": 2}], "pasos": "Cuece 100 g de pasta al dente y mezcla en sartén con 2 latas de atún y salsa de tomate con orégano."}, {"id": "r24", "nombre": "Lentejas rápidas con arroz y verduras", "tipo": "comida", "mins": 15, "kcal": 520, "prot": 26, "carb": 84, "grasa": 8, "dietas": ["baja_grasa", "equilibrada"], "objetivos": ["volumen", "mantenimiento"], "ingredientes": [{"nombre": "Lentejas cocidas", "keywords": ["lentej"], "peso": 3}, {"nombre": "Arroz", "keywords": ["arroz"], "peso": 2}, {"nombre": "Zanahoria y cebolla", "keywords": ["zanahor", "ceboll", "pimiento"], "peso": 2}], "pasos": "Sofríe cebolla y zanahoria 5 min, añade un bote de lentejas aclaradas y arroz cocido; cocina 8 min."}, {"id": "r25", "nombre": "Ternera a la plancha con patatas gajo y ensalada", "tipo": "comida", "mins": 20, "kcal": 560, "prot": 45, "carb": 52, "grasa": 18, "dietas": ["proteica", "equilibrada"], "objetivos": ["mantenimiento", "volumen"], "ingredientes": [{"nombre": "Filete de ternera", "keywords": ["terner", "vacuno", "entrecot", "filete"], "peso": 3}, {"nombre": "Patatas", "keywords": ["patat"], "peso": 2.5}, {"nombre": "Lechuga o tomate", "keywords": ["lechug", "ensal", "tomate"], "peso": 1.5}], "pasos": "Asa patatas en freidora de aire u horno y marca el filete de ternera vuelta y vuelta con sal gruesa."}, {"id": "r26", "nombre": "Ensalada completa de garbanzos, atún y huevo duro", "tipo": "comida", "mins": 10, "kcal": 490, "prot": 38, "carb": 46, "grasa": 16, "dietas": ["proteica", "equilibrada"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Garbanzos cocidos", "keywords": ["garbanz"], "peso": 3}, {"nombre": "Atún", "keywords": ["atún", "atun"], "peso": 2.5}, {"nombre": "Huevos", "keywords": ["huevo"], "peso": 2}, {"nombre": "Tomate y pepino", "keywords": ["tomate", "pepino"], "peso": 1.5}], "pasos": "Aclara 200 g de garbanzos cocidos y mézclalos con 2 latas de atún, huevo cocido, tomate y AOVE."}, {"id": "r27", "nombre": "Pavo salteado al curry con arroz basmati", "tipo": "comida", "mins": 18, "kcal": 570, "prot": 46, "carb": 68, "grasa": 11, "dietas": ["proteica", "baja_grasa", "equilibrada"], "objetivos": ["volumen", "mantenimiento"], "ingredientes": [{"nombre": "Pechuga o solomillo de pavo", "keywords": ["pavo"], "peso": 3}, {"nombre": "Arroz", "keywords": ["arroz"], "peso": 2.5}, {"nombre": "Bebida vegetal o yogur", "keywords": ["yogur", "leche", "almendra"], "peso": 1.5}], "pasos": "Saltea tiras de pavo con curry, añade 2 cucharadas de yogur natural para la salsa y sirve con arroz."}, {"id": "r28", "nombre": "Merluza a la plancha con calabacín y patata cocida", "tipo": "comida", "mins": 18, "kcal": 410, "prot": 39, "carb": 40, "grasa": 10, "dietas": ["proteica", "baja_grasa", "equilibrada"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Merluza fresca o congelada", "keywords": ["merluz", "pescad"], "peso": 3}, {"nombre": "Calabacín", "keywords": ["calabac"], "peso": 2}, {"nombre": "Patatas", "keywords": ["patat"], "peso": 2}], "pasos": "Cuece patata en rodajas 12 min. Cocina la merluza y el calabacín a la plancha con ajo y perejil."}, {"id": "r29", "nombre": "Pasta marinera con mejillones y tomate cherry", "tipo": "comida", "mins": 20, "kcal": 650, "prot": 42, "carb": 84, "grasa": 14, "dietas": ["proteica", "equilibrada"], "objetivos": ["volumen"], "ingredientes": [{"nombre": "Mejillones en salsa o cocidos", "keywords": ["mejill", "chipir"], "peso": 3}, {"nombre": "Pasta", "keywords": ["pasta", "espaguet", "macarr"], "peso": 2.5}, {"nombre": "Tomate cherry", "keywords": ["tomate"], "peso": 1.5}], "pasos": "Cuece la pasta al dente y saltéala 3 min con los mejillones y tomates cherry partidos por la mitad."}, {"id": "r30", "nombre": "Bowl keto de salmón ahumado, aguacate y queso", "tipo": "comida", "mins": 10, "kcal": 540, "prot": 34, "carb": 9, "grasa": 41, "dietas": ["keto", "proteica"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Salmón ahumado", "keywords": ["salmón", "salmon"], "peso": 3}, {"nombre": "Aguacate", "keywords": ["aguacat"], "peso": 2.5}, {"nombre": "Queso de oveja o fresco", "keywords": ["queso"], "peso": 2}, {"nombre": "Tomate cherry", "keywords": ["tomate"], "peso": 1.5}], "pasos": "Monta un bol con salmón ahumado, aguacate en cubos, queso y tomates cherry aliñados con AOVE."}, {"id": "r31", "nombre": "Arroz con pollo, pimiento y guisantes", "tipo": "comida", "mins": 22, "kcal": 610, "prot": 44, "carb": 78, "grasa": 12, "dietas": ["proteica", "baja_grasa", "equilibrada"], "objetivos": ["volumen", "mantenimiento"], "ingredientes": [{"nombre": "Pechuga o contramuslo de pollo", "keywords": ["pollo"], "peso": 3}, {"nombre": "Arroz", "keywords": ["arroz"], "peso": 2.5}, {"nombre": "Pimiento", "keywords": ["pimiento"], "peso": 2}], "pasos": "Sofríe pollo en dados con pimiento, añade el arroz y doble de agua con cúrcuma; cuece 16 min."}, {"id": "r32", "nombre": "Hamburguesa de ternera keto con queso y ensalada", "tipo": "comida", "mins": 12, "kcal": 510, "prot": 39, "carb": 7, "grasa": 36, "dietas": ["keto", "proteica"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Carne picada o hamburguesa ternera", "keywords": ["hamburgues", "terner", "picada"], "peso": 3}, {"nombre": "Queso", "keywords": ["queso"], "peso": 2}, {"nombre": "Lechuga y tomate", "keywords": ["lechug", "tomate", "ensal"], "peso": 1.5}], "pasos": "Cocina la hamburguesa a la plancha, funde queso encima y acompaña con ensalada verde y tomate."}, {"id": "r33", "nombre": "Chipirones rellenos o a la plancha con arroz", "tipo": "comida", "mins": 18, "kcal": 540, "prot": 40, "carb": 66, "grasa": 12, "dietas": ["proteica", "baja_grasa", "equilibrada"], "objetivos": ["mantenimiento", "volumen"], "ingredientes": [{"nombre": "Chipirones o calamares", "keywords": ["chipir", "calamar"], "peso": 3}, {"nombre": "Arroz", "keywords": ["arroz"], "peso": 2.5}, {"nombre": "Tomate", "keywords": ["tomate"], "peso": 1.5}], "pasos": "Calienta o marca los chipirones 6 min y sírvelos sobre una cama de arroz blanco y tomate picado."}, {"id": "r34", "nombre": "Bacalao con tomate casero y patata al vapor", "tipo": "comida", "mins": 20, "kcal": 440, "prot": 41, "carb": 44, "grasa": 10, "dietas": ["proteica", "baja_grasa", "equilibrada"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Bacalao", "keywords": ["bacalao"], "peso": 3}, {"nombre": "Tomate triturado", "keywords": ["tomate"], "peso": 2}, {"nombre": "Patatas", "keywords": ["patat"], "peso": 2}], "pasos": "Cocina el bacalao en sartén con salsa de tomate natural 10 min y sirve con patata al vapor."}, {"id": "r35", "nombre": "Pollo keto a la plancha con brócoli y salsa de queso", "tipo": "comida", "mins": 16, "kcal": 470, "prot": 48, "carb": 9, "grasa": 26, "dietas": ["keto", "proteica"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Pechuga de pollo", "keywords": ["pollo"], "peso": 3}, {"nombre": "Brócoli", "keywords": ["brócoli", "brocoli"], "peso": 2.5}, {"nombre": "Queso crema o curado", "keywords": ["queso"], "peso": 2}], "pasos": "Cuece el brócoli 6 min, marca el pollo y funde queso por encima con pimienta negra."}, {"id": "r36", "nombre": "Fajitas rápidas de pollo, pimiento y cebolla", "tipo": "comida", "mins": 15, "kcal": 530, "prot": 41, "carb": 56, "grasa": 14, "dietas": ["proteica", "equilibrada"], "objetivos": ["mantenimiento", "volumen"], "ingredientes": [{"nombre": "Pechuga de pollo", "keywords": ["pollo"], "peso": 3}, {"nombre": "Pimiento y cebolla", "keywords": ["pimiento", "ceboll"], "peso": 2}, {"nombre": "Tortillas de trigo o pan", "keywords": ["tortill", "pan"], "peso": 2}], "pasos": "Saltea tiras de pollo con pimiento y cebolla a fuego fuerte con comino y rellena las tortillas."}, {"id": "r37", "nombre": "Pasta boloñesa fitness de pavo o ternera magra", "tipo": "comida", "mins": 20, "kcal": 640, "prot": 45, "carb": 78, "grasa": 15, "dietas": ["proteica", "equilibrada"], "objetivos": ["volumen"], "ingredientes": [{"nombre": "Carne picada pavo o ternera", "keywords": ["picada", "pavo", "terner"], "peso": 3}, {"nombre": "Pasta", "keywords": ["pasta", "espaguet", "macarr"], "peso": 2.5}, {"nombre": "Tomate triturado", "keywords": ["tomate"], "peso": 2}], "pasos": "Dora la carne picada con ajo, añade tomate triturado 8 min y mezcla con la pasta recién cocida."}, {"id": "r38", "nombre": "Alubias blancas con bacalao y pimiento", "tipo": "comida", "mins": 12, "kcal": 480, "prot": 36, "carb": 54, "grasa": 11, "dietas": ["proteica", "baja_grasa", "equilibrada"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Alubias cocidas", "keywords": ["alubia", "judía"], "peso": 3}, {"nombre": "Bacalao o atún", "keywords": ["bacalao", "atún", "atun"], "peso": 2.5}, {"nombre": "Pimiento", "keywords": ["pimiento"], "peso": 1.5}], "pasos": "Mezcla un bote de alubias aclaradas con bacalao desmigado, pimiento picado y vinagreta de AOVE."}, {"id": "r39", "nombre": "Solomillo de cerdo a la plancha con patatas", "tipo": "comida", "mins": 18, "kcal": 520, "prot": 44, "carb": 48, "grasa": 16, "dietas": ["proteica", "equilibrada"], "objetivos": ["mantenimiento", "volumen"], "ingredientes": [{"nombre": "Solomillo o lomo de cerdo", "keywords": ["cerdo", "solomillo", "lomo"], "peso": 3}, {"nombre": "Patatas", "keywords": ["patat"], "peso": 2.5}, {"nombre": "Tomate", "keywords": ["tomate"], "peso": 1.5}], "pasos": "Corta el solomillo en medallones, dóralo 3 min por lado y sirve con patatas asadas."}, {"id": "r40", "nombre": "Ensalada templada de pasta, pollo y tomate cherry", "tipo": "comida", "mins": 15, "kcal": 560, "prot": 42, "carb": 68, "grasa": 13, "dietas": ["proteica", "equilibrada"], "objetivos": ["mantenimiento", "volumen"], "ingredientes": [{"nombre": "Pechuga de pollo", "keywords": ["pollo"], "peso": 3}, {"nombre": "Pasta corta", "keywords": ["pasta", "macarr"], "peso": 2.5}, {"nombre": "Tomate cherry", "keywords": ["tomate"], "peso": 2}], "pasos": "Mezcla pasta cocida con pollo a la plancha en tiras, tomates cherry y una cucharada de AOVE."}, {"id": "r41", "nombre": "Vieiras al horno con pan multisemillas y tomate", "tipo": "comida", "mins": 25, "kcal": 560, "prot": 34, "carb": 46, "grasa": 22, "dietas": ["proteica", "equilibrada"], "objetivos": ["mantenimiento", "volumen"], "ingredientes": [{"nombre": "Vieira rellena", "keywords": ["vieira"], "peso": 3}, {"nombre": "Pan multisemillas", "keywords": ["pan", "multisemillas"], "peso": 2}, {"nombre": "Tomate ensalada", "keywords": ["tomate"], "peso": 1.5}], "pasos": "Hornea las vieiras 20 min a 200 °C y acompáñalas con ensalada de tomate y pan tostado."}, {"id": "r42", "nombre": "Quinoa con pollo, aguacate y pepino", "tipo": "comida", "mins": 18, "kcal": 550, "prot": 40, "carb": 56, "grasa": 18, "dietas": ["proteica", "equilibrada"], "objetivos": ["mantenimiento", "volumen"], "ingredientes": [{"nombre": "Pechuga de pollo", "keywords": ["pollo"], "peso": 3}, {"nombre": "Quinoa o arroz", "keywords": ["quinoa", "arroz"], "peso": 2.5}, {"nombre": "Aguacate", "keywords": ["aguacat"], "peso": 2}, {"nombre": "Pepino", "keywords": ["pepino"], "peso": 1.5}], "pasos": "Cuece la quinoa 12 min y mézclala con pollo a la plancha, dados de aguacate y pepino fresco."}, {"id": "r43", "nombre": "Dorada o lubina al horno con cebolla y patata", "tipo": "comida", "mins": 25, "kcal": 470, "prot": 42, "carb": 42, "grasa": 14, "dietas": ["proteica", "baja_grasa", "equilibrada"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Dorada o lubina", "keywords": ["dorada", "lubina", "pescad"], "peso": 3}, {"nombre": "Patatas", "keywords": ["patat"], "peso": 2.5}, {"nombre": "Cebolla", "keywords": ["ceboll"], "peso": 1.5}], "pasos": "Hornea cama de patata y cebolla 15 min, pon el pescado encima con limón y hornea 12 min más."}, {"id": "r44", "nombre": "Arroz tres delicias fitness con gambas y huevo", "tipo": "comida", "mins": 16, "kcal": 540, "prot": 36, "carb": 72, "grasa": 11, "dietas": ["proteica", "baja_grasa", "equilibrada"], "objetivos": ["mantenimiento", "volumen"], "ingredientes": [{"nombre": "Gambas o langostinos", "keywords": ["gamba", "langost"], "peso": 3}, {"nombre": "Arroz", "keywords": ["arroz"], "peso": 2.5}, {"nombre": "Huevos", "keywords": ["huevo"], "peso": 2}], "pasos": "Saltea gambas peladas con arroz cocido, añade tortilla francesa troceada y salsa de soja baja en sal."}, {"id": "r45", "nombre": "Contramuslos de pollo al horno con zanahoria y calabaza", "tipo": "comida", "mins": 30, "kcal": 510, "prot": 42, "carb": 34, "grasa": 22, "dietas": ["proteica", "equilibrada"], "objetivos": ["mantenimiento", "definicion"], "ingredientes": [{"nombre": "Contramuslos o muslos de pollo", "keywords": ["pollo", "muslo"], "peso": 3}, {"nombre": "Calabaza o zanahoria", "keywords": ["calabaz", "zanahor"], "peso": 2.5}], "pasos": "Hornea los contramuslos salpimentados junto con bastones de calabaza y zanahoria 30 min a 200 °C."}, {"id": "r46", "nombre": "Salteado de ternera keto con pimientos y champiñones", "tipo": "comida", "mins": 15, "kcal": 450, "prot": 41, "carb": 10, "grasa": 27, "dietas": ["keto", "proteica"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Ternera en tiras", "keywords": ["terner", "filete"], "peso": 3}, {"nombre": "Pimiento", "keywords": ["pimiento"], "peso": 2}, {"nombre": "Champiñones", "keywords": ["champi", "seta"], "peso": 2}], "pasos": "Saltea a fuego vivo tiras de ternera con pimiento y champiñones laminados con ajo y aceite de oliva."}, {"id": "r47", "nombre": "Cuscús rápido con garbanzos y verduras asadas", "tipo": "comida", "mins": 12, "kcal": 490, "prot": 20, "carb": 82, "grasa": 9, "dietas": ["baja_grasa", "equilibrada"], "objetivos": ["volumen", "mantenimiento"], "ingredientes": [{"nombre": "Cuscús o arroz", "keywords": ["cuscús", "cuscus", "arroz"], "peso": 2.5}, {"nombre": "Garbanzos", "keywords": ["garbanz"], "peso": 3}, {"nombre": "Calabacín y pimiento", "keywords": ["calabac", "pimiento"], "peso": 2}], "pasos": "Hidrata el cuscús 5 min en agua caliente y mezcla con garbanzos salteados y calabacín."}, {"id": "r48", "nombre": "Berenjena rellena de atún y queso gratinado", "tipo": "comida", "mins": 25, "kcal": 430, "prot": 38, "carb": 18, "grasa": 22, "dietas": ["proteica", "keto"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Atún en conserva", "keywords": ["atún", "atun"], "peso": 3}, {"nombre": "Berenjena", "keywords": ["berenjen"], "peso": 2.5}, {"nombre": "Queso rallado", "keywords": ["queso"], "peso": 2}, {"nombre": "Tomate", "keywords": ["tomate"], "peso": 1.5}], "pasos": "Asa media berenjena 10 min al microondas, mezcla su pulpa con atún y tomate, rellena y gratina con queso."}, {"id": "r49", "nombre": "Macarrones con pollo, espinacas y queso fresco", "tipo": "comida", "mins": 18, "kcal": 610, "prot": 46, "carb": 74, "grasa": 14, "dietas": ["proteica", "equilibrada"], "objetivos": ["volumen"], "ingredientes": [{"nombre": "Pechuga de pollo", "keywords": ["pollo"], "peso": 3}, {"nombre": "Pasta", "keywords": ["pasta", "macarr"], "peso": 2.5}, {"nombre": "Espinacas", "keywords": ["espinac"], "peso": 2}, {"nombre": "Queso fresco o crema", "keywords": ["queso"], "peso": 1.5}], "pasos": "Cuece la pasta y saltéala con dados de pollo dorado, espinacas frescas y queso fresco."}, {"id": "r50", "nombre": "Tofu salteado con arroz y brócoli", "tipo": "comida", "mins": 16, "kcal": 480, "prot": 28, "carb": 62, "grasa": 13, "dietas": ["baja_grasa", "equilibrada"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Tofu", "keywords": ["tofu"], "peso": 3}, {"nombre": "Arroz", "keywords": ["arroz"], "peso": 2.5}, {"nombre": "Brócoli", "keywords": ["brócoli", "brocoli"], "peso": 2}], "pasos": "Dora cubos de tofu prensado con salsa de soja y jengibre; sirve con arroz y brócoli salteado."}, {"id": "r51", "nombre": "Ensalada keto de lomo ibérico, queso de oveja y tomate", "tipo": "comida", "mins": 8, "kcal": 460, "prot": 32, "carb": 8, "grasa": 33, "dietas": ["keto", "proteica"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Lomo ibérico o surtido", "keywords": ["lomo", "ibérico", "iberico"], "peso": 3}, {"nombre": "Queso de oveja", "keywords": ["queso"], "peso": 2}, {"nombre": "Tomate cherry", "keywords": ["tomate"], "peso": 1.5}], "pasos": "Combina tomates cherry, dados de queso de oveja y tiras de lomo ibérico con AOVE y orégano."}, {"id": "r52", "nombre": "Sardinas o caballa a la plancha con patata y ensalada", "tipo": "comida", "mins": 15, "kcal": 510, "prot": 36, "carb": 42, "grasa": 22, "dietas": ["proteica", "equilibrada"], "objetivos": ["mantenimiento", "definicion"], "ingredientes": [{"nombre": "Sardinas o caballa", "keywords": ["sardina", "caballa"], "peso": 3}, {"nombre": "Patatas", "keywords": ["patat"], "peso": 2.5}, {"nombre": "Lechuga o tomate", "keywords": ["lechug", "tomate"], "peso": 1.5}], "pasos": "Cocina las sardinas o caballa a la plancha 4 min por lado y acompaña con patata cocida y ensalada."}, {"id": "r53", "nombre": "Bowl volumen de salmón ahumado, pan semillas y queso", "tipo": "comida", "mins": 10, "kcal": 640, "prot": 38, "carb": 48, "grasa": 30, "dietas": ["proteica", "equilibrada"], "objetivos": ["volumen", "mantenimiento"], "ingredientes": [{"nombre": "Salmón ahumado", "keywords": ["salmón", "salmon"], "peso": 3}, {"nombre": "Pan multisemillas", "keywords": ["pan", "multisemillas"], "peso": 2.5}, {"nombre": "Queso de oveja", "keywords": ["queso"], "peso": 1.5}], "pasos": "Sirve pan multisemillas tostado con lascas de queso, salmón ahumado generoso y AOVE."}, {"id": "r54", "nombre": "Pechuga de pavo a la plancha con patata y judías verdes", "tipo": "comida", "mins": 18, "kcal": 450, "prot": 44, "carb": 46, "grasa": 9, "dietas": ["proteica", "baja_grasa", "equilibrada"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Pechuga de pavo", "keywords": ["pavo"], "peso": 3}, {"nombre": "Patatas", "keywords": ["patat"], "peso": 2}, {"nombre": "Judías verdes o brócoli", "keywords": ["judía", "brocoli", "verdura"], "peso": 2}], "pasos": "Cuece patata y judías verdes 12 min; marca la pechuga de pavo con especias y sirve todo junto."}, {"id": "r55", "nombre": "Gnocchi salteados con tomate cherry, mozzarella y pavo", "tipo": "comida", "mins": 12, "kcal": 590, "prot": 35, "carb": 74, "grasa": 16, "dietas": ["proteica", "equilibrada"], "objetivos": ["volumen", "mantenimiento"], "ingredientes": [{"nombre": "Gnocchi o pasta", "keywords": ["gnocchi", "pasta"], "peso": 2.5}, {"nombre": "Pechuga de pavo", "keywords": ["pavo"], "peso": 2.5}, {"nombre": "Mozzarella o queso", "keywords": ["mozzarella", "queso"], "peso": 2}, {"nombre": "Tomate cherry", "keywords": ["tomate"], "peso": 1.5}], "pasos": "Dora los gnocchi directamente en sartén con tomates cherry, añade pavo en tiras y bolitas de mozzarella."}, {"id": "r56", "nombre": "Crema de calabaza con pavo crujiente", "tipo": "cena", "mins": 10, "kcal": 320, "prot": 29, "carb": 26, "grasa": 9, "dietas": ["proteica", "baja_grasa", "equilibrada"], "objetivos": ["definicion"], "ingredientes": [{"nombre": "Pechuga de pavo", "keywords": ["pavo"], "peso": 3}, {"nombre": "Crema de calabaza o verduras", "keywords": ["crema", "calabaz", "verdura"], "peso": 2.5}], "pasos": "Calienta la crema 3 min y corona con tiras de pechuga de pavo doradas en sartén."}, {"id": "r57", "nombre": "Tortilla de 2 huevos y atún con ensalada de tomate", "tipo": "cena", "mins": 10, "kcal": 350, "prot": 36, "carb": 8, "grasa": 19, "dietas": ["keto", "proteica"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Atún al natural", "keywords": ["atún", "atun"], "peso": 3}, {"nombre": "Huevos", "keywords": ["huevo"], "peso": 2.5}, {"nombre": "Tomate", "keywords": ["tomate"], "peso": 1.5}], "pasos": "Bate 2 huevos con 1 lata de atún escurrida, cuaja la tortilla y sirve con tomate aliñado."}, {"id": "r58", "nombre": "Merluza al microondas con limón y brócoli", "tipo": "cena", "mins": 10, "kcal": 290, "prot": 35, "carb": 10, "grasa": 10, "dietas": ["proteica", "baja_grasa", "keto"], "objetivos": ["definicion"], "ingredientes": [{"nombre": "Merluza", "keywords": ["merluz", "pescad"], "peso": 3}, {"nombre": "Brócoli", "keywords": ["brócoli", "brocoli"], "peso": 2.5}], "pasos": "Cocina la merluza tapada 5 min al microondas con limón, ajo y un chorrito de AOVE junto al brócoli."}, {"id": "r59", "nombre": "Ensalada de pollo a la plancha, tomate y pepino", "tipo": "cena", "mins": 12, "kcal": 340, "prot": 40, "carb": 12, "grasa": 14, "dietas": ["proteica", "baja_grasa", "keto"], "objetivos": ["definicion"], "ingredientes": [{"nombre": "Pechuga de pollo", "keywords": ["pollo"], "peso": 3}, {"nombre": "Tomate", "keywords": ["tomate"], "peso": 2}, {"nombre": "Pepino o lechuga", "keywords": ["pepino", "lechug", "ensal"], "peso": 2}], "pasos": "Trocea lechuga, tomate y pepino; añade 180 g de pechuga de pollo a la plancha y aliña ligero."}, {"id": "r60", "nombre": "Salmón ahumado keto con pepperoncini y tomate cherry", "tipo": "cena", "mins": 7, "kcal": 430, "prot": 32, "carb": 7, "grasa": 30, "dietas": ["keto", "proteica"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Salmón ahumado", "keywords": ["salmón", "salmon"], "peso": 3}, {"nombre": "Pepperoncini rellenos", "keywords": ["pepperoncini", "pimiento"], "peso": 2}, {"nombre": "Tomate cherry", "keywords": ["tomate"], "peso": 1.5}], "pasos": "Monta el salmón ahumado con pepperoncini rellenos de queso y tomates cherry con AOVE."}, {"id": "r61", "nombre": "Revuelto de champiñones, gambas y 3 huevos", "tipo": "cena", "mins": 12, "kcal": 360, "prot": 35, "carb": 6, "grasa": 21, "dietas": ["keto", "proteica"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Huevos", "keywords": ["huevo"], "peso": 3}, {"nombre": "Gambas", "keywords": ["gamba", "langost"], "peso": 2.5}, {"nombre": "Champiñones", "keywords": ["champi", "seta"], "peso": 2}], "pasos": "Saltea champiñones y gambas con ajo picado 4 min; añade 3 huevos y cuaja al punto."}, {"id": "r62", "nombre": "Sopa proteica de cocido con pavo y huevo poché", "tipo": "cena", "mins": 10, "kcal": 330, "prot": 33, "carb": 15, "grasa": 11, "dietas": ["proteica", "baja_grasa", "equilibrada"], "objetivos": ["definicion"], "ingredientes": [{"nombre": "Pechuga de pavo", "keywords": ["pavo"], "peso": 3}, {"nombre": "Caldo de cocido o pollo", "keywords": ["caldo"], "peso": 2.5}, {"nombre": "Huevos", "keywords": ["huevo"], "peso": 2}], "pasos": "Hierve el caldo, escalfa 2 huevos dentro durante 3 min y añade tiras de pechuga de pavo."}, {"id": "r63", "nombre": "Cazuela ligera de mejillones con tomate salteado", "tipo": "cena", "mins": 14, "kcal": 370, "prot": 37, "carb": 18, "grasa": 12, "dietas": ["proteica", "baja_grasa", "equilibrada"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Mejillones marinera o al vapor", "keywords": ["mejill"], "peso": 3}, {"nombre": "Tomate cherry", "keywords": ["tomate"], "peso": 2}], "pasos": "Saltea tomates cherry 4 min y calienta los mejillones en la misma sartén 6 min."}, {"id": "r64", "nombre": "Calabacín a la plancha con pavo y mozzarella", "tipo": "cena", "mins": 12, "kcal": 340, "prot": 34, "carb": 9, "grasa": 17, "dietas": ["keto", "proteica"], "objetivos": ["definicion"], "ingredientes": [{"nombre": "Pechuga de pavo", "keywords": ["pavo"], "peso": 3}, {"nombre": "Calabacín", "keywords": ["calabac"], "peso": 2.5}, {"nombre": "Mozzarella o queso", "keywords": ["mozzarella", "queso"], "peso": 2}], "pasos": "Dora rodajas de calabacín, coloca pavo y mozzarella encima y tapa 2 min para fundir."}, {"id": "r65", "nombre": "Ensalada caprese proteica con tomate, mozzarella y atún", "tipo": "cena", "mins": 6, "kcal": 410, "prot": 38, "carb": 10, "grasa": 23, "dietas": ["keto", "proteica"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Mozzarella o queso fresco", "keywords": ["mozzarella", "queso"], "peso": 2.5}, {"nombre": "Atún", "keywords": ["atún", "atun"], "peso": 3}, {"nombre": "Tomate", "keywords": ["tomate"], "peso": 2}], "pasos": "Alterna rodajas de tomate y mozzarella, añade 1 lata de atún, orégano y un hilo de AOVE."}, {"id": "r66", "nombre": "Pechuga de pollo al limón con espárragos verdes", "tipo": "cena", "mins": 14, "kcal": 330, "prot": 42, "carb": 7, "grasa": 13, "dietas": ["keto", "proteica", "baja_grasa"], "objetivos": ["definicion"], "ingredientes": [{"nombre": "Pechuga de pollo", "keywords": ["pollo"], "peso": 3}, {"nombre": "Espárragos o judías", "keywords": ["espárrag", "esparrag", "judía"], "peso": 2.5}], "pasos": "Marca el pollo con zumo de limón y saltea los espárragos en la misma sartén 5 min."}, {"id": "r67", "nombre": "Revuelto keto de huevos, queso de oveja y pepperoncini", "tipo": "cena", "mins": 9, "kcal": 450, "prot": 29, "carb": 5, "grasa": 34, "dietas": ["keto", "proteica"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Queso de oveja", "keywords": ["queso"], "peso": 2.5}, {"nombre": "Pepperoncini", "keywords": ["pepperoncini", "pimiento"], "peso": 2.5}, {"nombre": "Huevos", "keywords": ["huevo"], "peso": 2.5}], "pasos": "Cuaja 3 huevos a fuego bajo, añade pepperoncini picados y funde lascas de queso de oveja."}, {"id": "r68", "nombre": "Crema de hongos o verduras con huevo duro picado", "tipo": "cena", "mins": 8, "kcal": 300, "prot": 19, "carb": 22, "grasa": 14, "dietas": ["equilibrada", "baja_grasa"], "objetivos": ["definicion"], "ingredientes": [{"nombre": "Crema de hongos o verduras", "keywords": ["crema", "hongos", "verdura", "puerro"], "peso": 3}, {"nombre": "Huevos", "keywords": ["huevo"], "peso": 2.5}], "pasos": "Calienta la crema 3 min y sirve con 2 huevos cocidos picados por encima."}, {"id": "r69", "nombre": "Salmón a la plancha con ensalada de espinacas", "tipo": "cena", "mins": 12, "kcal": 460, "prot": 36, "carb": 6, "grasa": 32, "dietas": ["keto", "proteica"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Salmón", "keywords": ["salmón", "salmon"], "peso": 3}, {"nombre": "Espinacas", "keywords": ["espinac"], "peso": 2.5}], "pasos": "Cocina el lomo de salmón 4 min por lado y acompáñalo con espinacas frescas aliñadas con limón."}, {"id": "r70", "nombre": "Ensalada fitness de atún, tomate y huevo duro", "tipo": "cena", "mins": 10, "kcal": 360, "prot": 38, "carb": 11, "grasa": 16, "dietas": ["proteica", "keto", "baja_grasa"], "objetivos": ["definicion"], "ingredientes": [{"nombre": "Atún", "keywords": ["atún", "atun"], "peso": 3}, {"nombre": "Tomate", "keywords": ["tomate"], "peso": 2}, {"nombre": "Huevos", "keywords": ["huevo"], "peso": 2}], "pasos": "Mezcla tomate en gajos, 2 latas de atún al natural, 2 huevos cocidos y vinagre de manzana."}, {"id": "r71", "nombre": "Pulpo o chipirones a la plancha con pimentón", "tipo": "cena", "mins": 10, "kcal": 310, "prot": 38, "carb": 8, "grasa": 12, "dietas": ["proteica", "baja_grasa", "keto"], "objetivos": ["definicion"], "ingredientes": [{"nombre": "Pulpo o chipirones", "keywords": ["pulpo", "chipir", "calamar"], "peso": 3}, {"nombre": "Aceite de oliva", "keywords": ["aceite"], "peso": 0.5}], "pasos": "Marca el pulpo o chipirones en sartén bien caliente 4 min y sirve con pimentón y AOVE."}, {"id": "r72", "nombre": "Tortilla de calabacín rápida (sin freír)", "tipo": "cena", "mins": 15, "kcal": 340, "prot": 22, "carb": 12, "grasa": 22, "dietas": ["keto", "equilibrada"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Huevos", "keywords": ["huevo"], "peso": 3}, {"nombre": "Calabacín", "keywords": ["calabac"], "peso": 2.5}, {"nombre": "Cebolla", "keywords": ["ceboll"], "peso": 1.5}], "pasos": "Pocha calabacín y cebolla 6 min al microondas o sartén, mezcla con 3 huevos y cuaja la tortilla."}, {"id": "r73", "nombre": "Sándwich proteico nocturno de pavo, queso y tomate", "tipo": "cena", "mins": 6, "kcal": 370, "prot": 32, "carb": 34, "grasa": 11, "dietas": ["proteica", "baja_grasa"], "objetivos": ["mantenimiento", "volumen"], "ingredientes": [{"nombre": "Pechuga de pavo", "keywords": ["pavo"], "peso": 3}, {"nombre": "Pan integral", "keywords": ["pan"], "peso": 2}, {"nombre": "Queso", "keywords": ["queso"], "peso": 1.5}, {"nombre": "Tomate", "keywords": ["tomate"], "peso": 1.5}], "pasos": "Prepara un sándwich tostado con abundante pavo, rodajas de tomate y una loncha de queso."}, {"id": "r74", "nombre": "Bacalao a la plancha con pimientos asados", "tipo": "cena", "mins": 14, "kcal": 310, "prot": 37, "carb": 11, "grasa": 11, "dietas": ["proteica", "baja_grasa", "keto"], "objetivos": ["definicion"], "ingredientes": [{"nombre": "Bacalao", "keywords": ["bacalao"], "peso": 3}, {"nombre": "Pimiento", "keywords": ["pimiento"], "peso": 2.5}], "pasos": "Marca el lomo de bacalao 4 min por lado y acompáñalo con pimientos asados en tiras."}, {"id": "r75", "nombre": "Wok rápido de pollo con brócoli y zanahoria", "tipo": "cena", "mins": 15, "kcal": 380, "prot": 42, "carb": 18, "grasa": 13, "dietas": ["proteica", "baja_grasa"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Pechuga de pollo", "keywords": ["pollo"], "peso": 3}, {"nombre": "Brócoli", "keywords": ["brócoli", "brocoli"], "peso": 2}, {"nombre": "Zanahoria", "keywords": ["zanahor"], "peso": 2}], "pasos": "Saltea todo a fuego alto en sartén amplia durante 8 min con un chorrito de salsa de soja."}, {"id": "r76", "nombre": "Boquerones en vinagre con ensalada de pimiento y tomate", "tipo": "cena", "mins": 7, "kcal": 340, "prot": 29, "carb": 10, "grasa": 19, "dietas": ["keto", "proteica"], "objetivos": ["definicion"], "ingredientes": [{"nombre": "Boquerones en vinagre", "keywords": ["boquerón", "boqueron", "anchoa"], "peso": 3}, {"nombre": "Tomate", "keywords": ["tomate"], "peso": 2}, {"nombre": "Pimiento", "keywords": ["pimiento"], "peso": 1.5}], "pasos": "Sirve los boquerones sobre cama de tomate y pimiento picado con un hilo de AOVE."}, {"id": "r77", "nombre": "Pechuga de pavo al ajillo con champiñones", "tipo": "cena", "mins": 14, "kcal": 330, "prot": 41, "carb": 8, "grasa": 14, "dietas": ["keto", "proteica", "baja_grasa"], "objetivos": ["definicion"], "ingredientes": [{"nombre": "Pechuga de pavo", "keywords": ["pavo"], "peso": 3}, {"nombre": "Champiñones", "keywords": ["champi", "seta"], "peso": 2.5}], "pasos": "Saltea ajos laminados con champiñones 4 min, incorpora pavo en dados y cocina 5 min."}, {"id": "r78", "nombre": "Huevos a la plancha sobre cama de espinacas y jamón", "tipo": "cena", "mins": 10, "kcal": 370, "prot": 30, "carb": 6, "grasa": 24, "dietas": ["keto", "proteica"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Huevos", "keywords": ["huevo"], "peso": 3}, {"nombre": "Espinacas", "keywords": ["espinac"], "peso": 2}, {"nombre": "Jamón serrano", "keywords": ["jamón", "jamon"], "peso": 2}], "pasos": "Saltea espinacas con taquitos de jamón 2 min y coloca 2-3 huevos a la plancha encima."}, {"id": "r79", "nombre": "Sardinas en conserva con tomate picado y pan tostado", "tipo": "cena", "mins": 6, "kcal": 420, "prot": 29, "carb": 30, "grasa": 20, "dietas": ["proteica", "equilibrada"], "objetivos": ["mantenimiento", "definicion"], "ingredientes": [{"nombre": "Sardinas", "keywords": ["sardina"], "peso": 3}, {"nombre": "Tomate", "keywords": ["tomate"], "peso": 2}, {"nombre": "Pan integral", "keywords": ["pan"], "peso": 2}], "pasos": "Acompaña 1-2 latas de sardinas escurridas con tomate fresco picado y pan tostado."}, {"id": "r80", "nombre": "Ensalada tibia de gambas, aguacate y lechuga", "tipo": "cena", "mins": 10, "kcal": 380, "prot": 31, "carb": 9, "grasa": 24, "dietas": ["keto", "proteica"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Gambas", "keywords": ["gamba", "langost"], "peso": 3}, {"nombre": "Aguacate", "keywords": ["aguacat"], "peso": 2.5}, {"nombre": "Lechuga", "keywords": ["lechug", "ensal"], "peso": 1.5}], "pasos": "Saltea las gambas 3 min con ajo y sírvelas templadas sobre lechuga y dados de aguacate."}, {"id": "r81", "nombre": "Queso fresco a la plancha con tomate y orégano", "tipo": "cena", "mins": 8, "kcal": 320, "prot": 25, "carb": 11, "grasa": 19, "dietas": ["keto", "proteica"], "objetivos": ["definicion"], "ingredientes": [{"nombre": "Queso fresco o burgos", "keywords": ["queso", "reques"], "peso": 3}, {"nombre": "Tomate", "keywords": ["tomate"], "peso": 2}], "pasos": "Dora medallones gruesos de queso fresco en sartén antiadherente 2 min por lado y sirve con tomate."}, {"id": "r82", "nombre": "Filete de ternera a la plancha con brócoli salteado", "tipo": "cena", "mins": 14, "kcal": 390, "prot": 43, "carb": 9, "grasa": 19, "dietas": ["keto", "proteica"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Filete de ternera", "keywords": ["terner", "filete"], "peso": 3}, {"nombre": "Brócoli", "keywords": ["brócoli", "brocoli"], "peso": 2.5}], "pasos": "Marca el filete al gusto y acompaña con ramilletes de brócoli salteados con ajo."}, {"id": "r83", "nombre": "Tortilla de claras, pavo y espinacas", "tipo": "cena", "mins": 9, "kcal": 260, "prot": 36, "carb": 6, "grasa": 8, "dietas": ["proteica", "baja_grasa", "keto"], "objetivos": ["definicion"], "ingredientes": [{"nombre": "Claras o huevos", "keywords": ["huevo", "clara"], "peso": 3}, {"nombre": "Pechuga de pavo", "keywords": ["pavo"], "peso": 2.5}, {"nombre": "Espinacas", "keywords": ["espinac"], "peso": 2}], "pasos": "Cuaja 200 ml de claras + 1 huevo con espinacas y pavo picado."}, {"id": "r84", "nombre": "Tofu a la plancha con calabacín y tomate cherry", "tipo": "cena", "mins": 14, "kcal": 320, "prot": 24, "carb": 15, "grasa": 17, "dietas": ["equilibrada", "keto"], "objetivos": ["definicion"], "ingredientes": [{"nombre": "Tofu", "keywords": ["tofu"], "peso": 3}, {"nombre": "Calabacín", "keywords": ["calabac"], "peso": 2}, {"nombre": "Tomate cherry", "keywords": ["tomate"], "peso": 2}], "pasos": "Dora filetes de tofu marinados con especias y sirve con calabacín y cherry salteados."}, {"id": "r85", "nombre": "Ensalada de queso de oveja, nueces y manzana", "tipo": "cena", "mins": 7, "kcal": 420, "prot": 18, "carb": 28, "grasa": 26, "dietas": ["equilibrada"], "objetivos": ["mantenimiento"], "ingredientes": [{"nombre": "Queso de oveja", "keywords": ["queso"], "peso": 3}, {"nombre": "Manzana", "keywords": ["manzan"], "peso": 2}, {"nombre": "Lechuga", "keywords": ["lechug", "ensal"], "peso": 1.5}], "pasos": "Mezcla hojas verdes, láminas de manzana, queso de oveja en dados y un puñado de nueces."}, {"id": "r86", "nombre": "Batido de bebida de almendras y kiwi amarillo", "tipo": "snack", "mins": 4, "kcal": 240, "prot": 18, "carb": 30, "grasa": 5, "dietas": ["proteica", "baja_grasa", "equilibrada"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Kiwi amarillo", "keywords": ["kiwi"], "peso": 2.5}, {"nombre": "Bebida de almendras o yogur", "keywords": ["almendra", "yogur", "leche"], "peso": 2.5}], "pasos": "Bate 250 ml de bebida de almendras fría con 2 kiwis pelados y hielo (añade proteína si quieres)."}, {"id": "r87", "nombre": "Rollitos de pechuga de pavo y queso", "tipo": "snack", "mins": 3, "kcal": 210, "prot": 26, "carb": 3, "grasa": 10, "dietas": ["keto", "proteica"], "objetivos": ["definicion"], "ingredientes": [{"nombre": "Pechuga de pavo", "keywords": ["pavo"], "peso": 3}, {"nombre": "Queso en lonchas", "keywords": ["queso"], "peso": 2}], "pasos": "Enrolla 4 lonchas de pechuga de pavo con 2 lonchas de queso ligero."}, {"id": "r88", "nombre": "Yogur proteico o skyr con manzana y canela", "tipo": "snack", "mins": 4, "kcal": 220, "prot": 20, "carb": 28, "grasa": 3, "dietas": ["proteica", "baja_grasa"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Yogur proteico o skyr", "keywords": ["yogur", "skyr", "kéfir"], "peso": 3}, {"nombre": "Manzana", "keywords": ["manzan"], "peso": 2.5}], "pasos": "Trocea una manzana sobre un yogur proteico frío y espolvorea canela."}, {"id": "r89", "nombre": "Tortitas de arroz con pavo o jamón serrano", "tipo": "snack", "mins": 3, "kcal": 230, "prot": 19, "carb": 28, "grasa": 4, "dietas": ["proteica", "baja_grasa"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Tortitas de arroz o maíz", "keywords": ["tortita", "arroz", "pan"], "peso": 2.5}, {"nombre": "Pavo o jamón", "keywords": ["pavo", "jamón", "jamon"], "peso": 3}], "pasos": "Coloca 2 lonchas de pavo o jamón sobre 3 tortitas de arroz."}, {"id": "r90", "nombre": "2 huevos duros con sal y pimentón", "tipo": "snack", "mins": 10, "kcal": 155, "prot": 13, "carb": 1, "grasa": 11, "dietas": ["keto", "proteica"], "objetivos": ["definicion"], "ingredientes": [{"nombre": "Huevos", "keywords": ["huevo"], "peso": 3}], "pasos": "Cuece huevos al inicio de la semana para tener un snack proteico listo en 10 segundos."}, {"id": "r91", "nombre": "Plátano con yogur natural y avena", "tipo": "snack", "mins": 3, "kcal": 290, "prot": 12, "carb": 50, "grasa": 5, "dietas": ["baja_grasa", "equilibrada"], "objetivos": ["volumen", "mantenimiento"], "ingredientes": [{"nombre": "Plátano", "keywords": ["plátano", "platano"], "peso": 3}, {"nombre": "Yogur", "keywords": ["yogur"], "peso": 2}, {"nombre": "Avena", "keywords": ["avena"], "peso": 1.5}], "pasos": "Mezcla 1 yogur con 1 plátano en rodajas y 2 cucharadas de avena."}, {"id": "r92", "nombre": "Lata de atún al natural con tomate cherry", "tipo": "snack", "mins": 3, "kcal": 180, "prot": 26, "carb": 6, "grasa": 5, "dietas": ["proteica", "baja_grasa", "keto"], "objetivos": ["definicion"], "ingredientes": [{"nombre": "Atún", "keywords": ["atún", "atun"], "peso": 3}, {"nombre": "Tomate cherry", "keywords": ["tomate"], "peso": 2}], "pasos": "Escurre 1-2 latas de atún y mézclalas con un puñado de tomates cherry."}, {"id": "r93", "nombre": "Cuña de queso de oveja con uvas o pera", "tipo": "snack", "mins": 3, "kcal": 280, "prot": 14, "carb": 22, "grasa": 16, "dietas": ["equilibrada"], "objetivos": ["mantenimiento", "volumen"], "ingredientes": [{"nombre": "Queso de oveja", "keywords": ["queso"], "peso": 3}, {"nombre": "Uvas o pera", "keywords": ["uva", "pera"], "peso": 2}], "pasos": "Corta 40 g de queso de oveja en triángulos y acompaña con fruta fresca."}, {"id": "r94", "nombre": "Pepperoncini rellenos de queso con lomo ibérico", "tipo": "snack", "mins": 3, "kcal": 250, "prot": 19, "carb": 4, "grasa": 17, "dietas": ["keto", "proteica"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Pepperoncini rellenos", "keywords": ["pepperoncini", "pimiento"], "peso": 2.5}, {"nombre": "Lomo ibérico", "keywords": ["lomo", "ibérico", "iberico"], "peso": 3}], "pasos": "Sirve 4-5 pepperoncini rellenos con 40 g de lomo ibérico."}, {"id": "r95", "nombre": "Queso batido con fresas o naranja", "tipo": "snack", "mins": 4, "kcal": 190, "prot": 21, "carb": 22, "grasa": 2, "dietas": ["proteica", "baja_grasa"], "objetivos": ["definicion"], "ingredientes": [{"nombre": "Queso batido o requesón", "keywords": ["queso", "reques", "yogur"], "peso": 3}, {"nombre": "Fresas o naranja", "keywords": ["fresa", "naranj", "mandarin"], "peso": 2}], "pasos": "Mezcla 200 g de queso batido 0% con fruta fresca cortada."}, {"id": "r96", "nombre": "Tostada rápida de aguacate y salmón", "tipo": "snack", "mins": 5, "kcal": 290, "prot": 16, "carb": 18, "grasa": 17, "dietas": ["proteica", "equilibrada"], "objetivos": ["mantenimiento", "volumen"], "ingredientes": [{"nombre": "Salmón ahumado", "keywords": ["salmón", "salmon"], "peso": 3}, {"nombre": "Aguacate", "keywords": ["aguacat"], "peso": 2}, {"nombre": "Pan integral", "keywords": ["pan"], "peso": 1.5}], "pasos": "Unta un cuarto de aguacate sobre una rebanada de pan tostado y pon salmón encima."}, {"id": "r97", "nombre": "Kéfir bebible con kiwi", "tipo": "snack", "mins": 2, "kcal": 180, "prot": 10, "carb": 22, "grasa": 5, "dietas": ["equilibrada", "baja_grasa"], "objetivos": ["definicion", "mantenimiento"], "ingredientes": [{"nombre": "Kéfir", "keywords": ["kéfir", "kefir", "yogur"], "peso": 3}, {"nombre": "Kiwi", "keywords": ["kiwi"], "peso": 2.5}], "pasos": "Toma un vaso de kéfir frío acompañado de 1-2 kiwis."}, {"id": "r98", "nombre": "Zanahoria y pepino en bastones con queso crema", "tipo": "snack", "mins": 5, "kcal": 170, "prot": 8, "carb": 14, "grasa": 9, "dietas": ["keto", "equilibrada"], "objetivos": ["definicion"], "ingredientes": [{"nombre": "Zanahoria o pepino", "keywords": ["zanahor", "pepino"], "peso": 2.5}, {"nombre": "Queso crema o fresco", "keywords": ["queso"], "peso": 2.5}], "pasos": "Corta bastones de zanahoria y pepino para dipear en queso crema ligero con hierbas."}, {"id": "r99", "nombre": "Mini bocadillo de jamón serrano", "tipo": "snack", "mins": 4, "kcal": 270, "prot": 20, "carb": 28, "grasa": 8, "dietas": ["proteica", "equilibrada"], "objetivos": ["mantenimiento", "volumen"], "ingredientes": [{"nombre": "Jamón serrano", "keywords": ["jamón", "jamon"], "peso": 3}, {"nombre": "Pan", "keywords": ["pan"], "peso": 2}], "pasos": "Rellena un bollito pequeño integral con 50 g de jamón serrano y una gota de AOVE."}, {"id": "r100", "nombre": "Batido post-entreno de leche, avena y cacao puro", "tipo": "snack", "mins": 4, "kcal": 340, "prot": 20, "carb": 48, "grasa": 7, "dietas": ["proteica", "baja_grasa"], "objetivos": ["volumen", "mantenimiento"], "ingredientes": [{"nombre": "Leche o bebida vegetal", "keywords": ["leche", "soja", "almendra"], "peso": 2.5}, {"nombre": "Avena", "keywords": ["avena"], "peso": 2.5}], "pasos": "Bate 300 ml de leche, 40 g de avena y 1 cucharadita de cacao puro desgrasado."}];
+    const DIAS = ['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
+    const DIETAS = [
+      { id: 'todas', label: 'Todas' },
+      { id: 'proteica', label: '💪 Proteica' },
+      { id: 'keto', label: '🥑 Keto' },
+      { id: 'baja_grasa', label: '🪶 Baja grasa' },
+      { id: 'equilibrada', label: '⚖️ Equilibrada' }
+    ];
+    const OBJETIVOS = [
+      { id: 'definicion', label: '🔥 Definición' },
+      { id: 'mantenimiento', label: '⚖️ Mantenimiento' },
+      { id: 'volumen', label: '📈 Volumen' }
+    ];
+    const TIPOS_COMIDA = [
+      { id: 'todos', label: 'Todas (100)' },
+      { id: 'desayuno', label: '🌅 Desayuno' },
+      { id: 'comida', label: '🍽️ Comida' },
+      { id: 'cena', label: '🌙 Cena' },
+      { id: 'snack', label: '⚡ Snack' }
+    ];
+
+    function getStore(k, fb) {
+      try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fb; } catch { return fb; }
+    }
+    function setStore(k, v) {
+      try { localStorage.setItem(k, JSON.stringify(v)); } catch {}
+    }
+
+    // Normalizador universal: detecta supermercado (super / supermercado / tienda) y corrige falsos descuentos €/kg
+    function normalizarOferta(raw, idx = 0) {
+      const prod = String(raw.producto || raw.nombre || raw.name || raw.title || '').trim();
+      const supRaw = String(raw.super || raw.supermercado || raw.tienda || raw.store || raw.cadena || '').trim();
+      let sup = 'Otro';
+      const sl = supRaw.toLowerCase();
+      if (sl.includes('lidl')) sup = 'Lidl';
+      else if (sl.includes('dia')) sup = 'DIA';
+      else if (sl.includes('carrefour')) sup = 'Carrefour';
+      else if (sl.includes('mercadona')) sup = 'Mercadona';
+      else if (sl.includes('aldi')) sup = 'Aldi';
+      else if (sl.includes('alcampo')) sup = 'Alcampo';
+      else if (supRaw) sup = supRaw;
+
+      const num = v => {
+        if (v === null || v === undefined || v === '') return 0;
+        if (typeof v === 'number') return isFinite(v) ? v : 0;
+        const m = String(v).replace(',', '.').match(/\d+(?:\.\d+)?/);
+        return m ? parseFloat(m[0]) : 0;
+      };
+
+      let pBase = num(raw.precio);
+      let pSocio = num(raw.precioSocio ?? raw.precio_socio ?? raw.precio_oferta);
+      let pAnt = num(raw.precioAnterior ?? raw.precio_anterior);
+      let pKg = num(raw.precioPorKg ?? raw.precio_por_kg ?? raw.precioKg ?? raw.precio_unidad);
+
+      const vals = [pSocio, pBase].filter(x => x > 0);
+      if (!prod || vals.length === 0) return null;
+
+      let pFinal = Math.min(...vals);
+      let pRef = pAnt > pFinal ? pAnt : (vals.length > 1 ? Math.max(...vals) : pFinal);
+      const unidad = String(raw.unidad || 'ud');
+
+      // Anti-error €/kg: si pRef coincide con pKg (±6%) no es precio anterior
+      if (pKg > 0 && pRef > pFinal && Math.abs(pRef - pKg) / Math.max(pKg, 0.01) <= 0.06) {
+        pRef = pFinal;
+      }
+      // Anti-error €/kg por gramos en el nombre (ej. 150g a 1.99€ vs 13.27€/kg)
+      const mg = prod.toLowerCase().match(/(\d+(?:[.,]\d+)?)\s*(g|gr|ml)\b/);
+      if (mg && pRef > pFinal && !['kg','l','litro'].includes(unidad.toLowerCase())) {
+        const gramos = parseFloat(mg[1].replace(',', '.'));
+        if (gramos >= 15 && gramos < 950) {
+          const estKg = pFinal * (1000 / gramos);
+          if (Math.abs(pRef - estKg) / Math.max(estKg, 0.01) <= 0.16) {
+            if (pKg <= 0) pKg = Number(pRef.toFixed(2));
+            pRef = pFinal;
+          }
+        }
+      }
+      // Bloquear descuentos irreales >= 65% cuando parecen €/kg
+      let dto = pRef > pFinal ? Math.round(((pRef - pFinal) / pRef) * 100) : 0;
+      if (dto >= 65) {
+        if (pKg <= 0 && pRef >= pFinal * 2.5) pKg = Number(pRef.toFixed(2));
+        pRef = pFinal;
+        dto = 0;
+      }
+
+      return {
+        id: raw.id || `ES_${sup}_${idx}_${prod.slice(0,8)}`,
+        super: sup,
+        producto: prod,
+        precio: Number(pRef.toFixed(2)),
+        precioSocio: Number(pFinal.toFixed(2)),
+        precioPorKg: pKg > 0 ? Number(pKg.toFixed(2)) : null,
+        descuentoPct: dto,
+        ahorro: Number(Math.max(0, pRef - pFinal).toFixed(2)),
+        unidad,
+        tag: String(raw.tag || 'otro').toLowerCase(),
+        folleto: String(raw.folleto || 'Folleto activo'),
+        validez: String(raw.validez || 'Consulta vigencia en folleto')
+      };
+    }
+
+    function ordenarOfertas(arr) {
+      return [...arr].sort((a, b) => (b.descuentoPct - a.descuentoPct) || (b.ahorro - a.ahorro) || (a.precioSocio - b.precioSocio));
+    }
+
+    let state = {
+      tab: 'ofertas',
+      dark: getStore('fitcart_dark_v6', true),
+      superFiltro: 'Todos',
+      tag: 'todas',
+      busqueda: '',
+      orden: 'descuento',
+      expandedId: null,
+      tipoComida: 'todos',
+      busquedaReceta: '',
+      expandedReceta: null,
+      planGenerado: null,
+      diaGym: 'Lunes',
+      syncMsg: 'Datos iniciales listos',
+      ofertas: ordenarOfertas((getStore('fitcart_ofertas_v6', null) || OFERTAS_DEFAULT).map(normalizarOferta).filter(Boolean)),
+      lista: getStore('fitcart_lista_v6', []),
+      perfil: getStore('fitcart_perfil_v6', { peso: '78', altura: '178', kcal: '2200', dieta: 'proteica', objetivo: 'definicion' }),
+      rutina: getStore('fitcart_rutina_v6', {
+        Lunes: [{ id: 'e1', nombre: 'Press Banca', series: '4x8', peso: '80' }],
+        Martes: [], Miércoles: [], Jueves: [], Viernes: [], Sábado: [], Domingo: []
+      }),
+      enfoque: getStore('fitcart_enfoque_v6', {
+        Lunes: 'Pecho + Tríceps', Martes: 'Espalda + Bíceps', Miércoles: 'Pierna',
+        Jueves: 'Hombro', Viernes: 'Full Body', Sábado: 'Cardio', Domingo: 'Descanso'
+      })
+    };
+
+    function applyTheme() {
+      document.body.classList.toggle('dark', !!state.dark);
+      document.getElementById('btn-theme').textContent = state.dark ? '☀️' : '🌙';
+    }
+    function toggleDark() {
+      state.dark = !state.dark;
+      setStore('fitcart_dark_v6', state.dark);
+      applyTheme();
+    }
+    function save() {
+      setStore('fitcart_ofertas_v6', state.ofertas);
+      setStore('fitcart_lista_v6', state.lista);
+      setStore('fitcart_perfil_v6', state.perfil);
+      setStore('fitcart_rutina_v6', state.rutina);
+      setStore('fitcart_enfoque_v6', state.enfoque);
+    }
+
+    async function cargarOfertasAuto(manual = false) {
+      try {
+        const res = await fetch('./ofertas.json?t=' + Date.now());
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        const arr = Array.isArray(data) ? data : (data.ofertas || []);
+        const norm = ordenarOfertas(arr.map(normalizarOferta).filter(Boolean));
+        if (norm.length > 0) {
+          state.ofertas = norm;
+          state.syncMsg = `Auto-sync OK (${norm.length} ofertas)`;
+          save(); render();
+          if (manual) alert('Ofertas actualizadas automáticamente (' + norm.length + ' productos).');
+        }
+      } catch (e) {
+        if (manual) alert('No se encontró ./ofertas.json en el servidor. En GitHub Pages se actualizará solo; en local usa "+ Cargar JSON".');
+      }
+    }
+
+    function importarJSON(ev) {
+      const f = ev.target.files[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = e => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const arr = Array.isArray(parsed) ? parsed : (parsed.ofertas || []);
+          const norm = ordenarOfertas(arr.map(normalizarOferta).filter(Boolean));
+          if (norm.length === 0) { alert('El JSON no contiene ofertas válidas.'); return; }
+          state.ofertas = norm;
+          const supers = [...new Set(norm.map(x => x.super))].join(' + ');
+          state.syncMsg = `JSON cargado: ${supers} (${norm.length} ofertas)`;
+          save(); render();
+        } catch (err) { alert('Error leyendo JSON: ' + err.message); }
+      };
+      r.readAsText(f);
+    }
+
+    function setTab(t) {
+      state.tab = t;
+      ['ofertas','recetas','lista','gym'].forEach(id => document.getElementById('nav-' + id).classList.toggle('active', id === t));
+      render();
+    }
+    function toggleLista(id, ev) {
+      if (ev) ev.stopPropagation();
+      state.lista = state.lista.includes(id) ? state.lista.filter(x => x !== id) : [...state.lista, id];
+      save(); render();
+    }
+    function addVarios(ids, ev) {
+      if (ev) ev.stopPropagation();
+      let n = 0;
+      ids.forEach(id => { if (!state.lista.includes(id)) { state.lista.push(id); n++; } });
+      save(); render();
+      if (n > 0) alert(`Añadidos ${n} productos en oferta a tu cesta.`);
+    }
+
+    function evaluarRecetas() {
+      const ofertasOrd = ordenarOfertas(state.ofertas);
+      const kcalDia = parseInt(state.perfil.kcal, 10) || 2200;
+      const obj = state.perfil.objetivo || 'definicion';
+      const dieta = state.perfil.dieta || 'todas';
+      const maxKcal = obj === 'definicion' ? Math.round(kcalDia * 0.28) : (obj === 'volumen' ? Math.round(kcalDia * 0.45) : Math.round(kcalDia * 0.35));
+
+      return RECETAS_REPO.map(rec => {
+        let pesoTot = 0, pesoOf = 0, sumPesoDto = 0, principalOf = false;
+        const idsOf = [];
+        const det = rec.ingredientes.map(ing => {
+          const w = ing.peso || 1;
+          pesoTot += w;
+          const match = ofertasOrd.find(of => ing.keywords.some(kw => of.producto.toLowerCase().includes(kw.toLowerCase())));
+          if (match) {
+            pesoOf += w;
+            sumPesoDto += w * match.descuentoPct;
+            if (w >= 2.5) principalOf = true;
+            if (!idsOf.includes(match.id)) idsOf.push(match.id);
+            return { ...ing, oferta: match };
+          }
+          return { ...ing, oferta: null };
+        });
+        const cobertura = Math.round((pesoOf / Math.max(pesoTot, 1)) * 100);
+        const dtoPond = pesoOf > 0 ? Math.round(sumPesoDto / pesoOf) : 0;
+        const score = Math.round(cobertura * 0.55 + dtoPond * 1.7 + (principalOf ? 22 : 0) + (rec.objetivos.includes(obj) ? 10 : 0));
+        return { ...rec, det, idsOf, cobertura, dtoPond, score, cumpleDieta: dieta === 'todas' || rec.dietas.includes(dieta), cumpleKcal: rec.kcal <= maxKcal };
+      })
+      .filter(r => r.cumpleDieta && r.cumpleKcal && (state.tipoComida === 'todos' || r.tipo === state.tipoComida) && (!state.busquedaReceta.trim() || r.nombre.toLowerCase().includes(state.busquedaReceta.toLowerCase())))
+      .sort((a, b) => b.score - a.score || b.dtoPond - a.dtoPond);
+    }
+
+    function generarCestaSemanal() {
+      const list = evaluarRecetas();
+      if (!list.length) { alert('No hay recetas para esos filtros. Sube Kcal o cambia dieta.'); return; }
+      const top5 = list.slice(0, 5);
+      const ids = [];
+      top5.forEach(r => r.idsOf.forEach(id => { if (!ids.includes(id)) ids.push(id); }));
+      ids.forEach(id => { if (!state.lista.includes(id)) state.lista.push(id); });
+      const ahorro = state.ofertas.filter(o => ids.includes(o.id)).reduce((a, o) => a + o.ahorro, 0);
+      state.planGenerado = { recetas: top5.map(r => r.nombre), count: ids.length, ahorro: ahorro.toFixed(2) };
+      save(); render();
+    }
+
+    function supClass(sup) {
+      const s = sup.toLowerCase();
+      if (s.includes('lidl')) return 'sup-lidl';
+      if (s.includes('dia')) return 'sup-dia';
+      if (s.includes('carrefour')) return 'sup-carrefour';
+      if (s.includes('mercadona')) return 'sup-mercadona';
+      if (s.includes('aldi')) return 'sup-aldi';
+      return 'sup-other';
+    }
+
+    function addEj() {
+      const n = document.getElementById('ej-n').value.trim();
+      const s = document.getElementById('ej-s').value.trim() || '3x10';
+      const p = document.getElementById('ej-p').value.trim() || '0';
+      if (!n) return;
+      if (!state.rutina[state.diaGym]) state.rutina[state.diaGym] = [];
+      state.rutina[state.diaGym].push({ id: Date.now().toString(), nombre: n, series: s, peso: p });
+      save(); render();
+    }
+    function delEj(id) {
+      state.rutina[state.diaGym] = (state.rutina[state.diaGym] || []).filter(x => x.id !== id);
+      save(); render();
+    }
+
+    function render() {
+      const app = document.getElementById('app');
+      const enLista = state.ofertas.filter(o => state.lista.includes(o.id));
+      document.getElementById('badge-cesta').textContent = enLista.length;
+      const maxDto = state.ofertas.reduce((m, o) => Math.max(m, o.descuentoPct), 0);
+      const ahorroCesta = enLista.reduce((a, o) => a + o.ahorro, 0);
+
+      document.getElementById('kpis').innerHTML = `
+        <div class="kpi"><strong>${state.ofertas.length}</strong><span>Ofertas</span></div>
+        <div class="kpi"><strong>-${maxDto}%</strong><span>Dto. Real Máx</span></div>
+        <div class="kpi"><strong>${ahorroCesta.toFixed(2)} €</strong><span>Ahorro Cesta</span></div>
+      `;
+
+      if (state.tab === 'ofertas') {
+        const supersDisp = ['Todos', ...new Set(state.ofertas.map(o => o.super))];
+        let list = state.ofertas;
+        if (state.superFiltro !== 'Todos') list = list.filter(o => o.super === state.superFiltro);
+        if (state.tag !== 'todas') list = list.filter(o => o.tag === state.tag);
+        if (state.busqueda.trim()) {
+          const q = state.busqueda.toLowerCase();
+          list = list.filter(o => o.producto.toLowerCase().includes(q) || o.folleto.toLowerCase().includes(q));
+        }
+        if (state.orden === 'barato') list = [...list].sort((a, b) => a.precioSocio - b.precioSocio);
+        else if (state.orden === 'kg') list = [...list].sort((a, b) => (a.precioPorKg || 999) - (b.precioPorKg || 999));
+        else list = ordenarOfertas(list);
+
+        app.innerHTML = `
+          <div class="sync-banner">
+            <span>✅ ${state.syncMsg}</span>
+            <label class="btn-sm" style="cursor:pointer">
+              + Cargar JSON
+              <input type="file" accept=".json" style="display:none" onchange="importarJSON(event)" />
+            </label>
+          </div>
+
+          <div class="search-row">
+            <input type="text" placeholder="🔍 Buscar pollo, atún, Navidad..." value="${state.busqueda}" oninput="state.busqueda=this.value;render()" style="flex:1.6" />
+            <select onchange="state.orden=this.value;render()" style="flex:1">
+              <option value="descuento" ${state.orden==='descuento'?'selected':''}>% Dto. real</option>
+              <option value="barato" ${state.orden==='barato'?'selected':''}>€ Más barato</option>
+              <option value="kg" ${state.orden==='kg'?'selected':''}>€/kg menor</option>
+            </select>
+          </div>
+
+          <div class="scroll-x">
+            ${supersDisp.map(s => `<button class="chip chip-dark ${state.superFiltro===s?'active':''}" onclick="state.superFiltro='${s}';render()">${s}</button>`).join('')}
+          </div>
+          <div class="scroll-x">
+            ${['todas','proteina','carbo','verdura','lacteo'].map(t => `<button class="chip ${state.tag===t?'active':''}" onclick="state.tag='${t}';render()">${t.toUpperCase()}</button>`).join('')}
+          </div>
+
+          <div class="section-title">Ofertas verificadas (${list.length})</div>
+          ${list.length === 0 ? '<p class="muted">Sin resultados para esos filtros.</p>' : ''}
+          ${list.map(o => {
+            const ok = state.lista.includes(o.id);
+            const open = state.expandedId === o.id;
+            return `
+              <div class="card" style="cursor:pointer" onclick="state.expandedId=state.expandedId==='${o.id}'?null:'${o.id}';render()">
+                <div class="row">
+                  <div class="row wrap" style="gap:5px">
+                    <span class="badge ${supClass(o.super)}">${o.super}</span>
+                    <span class="badge badge-tag">${o.tag}</span>
+                    ${o.descuentoPct > 0 ? `<span class="badge-dto">-${o.descuentoPct}%</span>` : `<span class="badge-folleto">Precio folleto</span>`}
+                  </div>
+                  <button class="btn-sm ${ok ? '' : 'btn-ghost'}" onclick="toggleLista('${o.id}', event)">${ok ? '✓ En cesta' : '+ Añadir'}</button>
+                </div>
+                <div class="prod-title">${o.producto}</div>
+                <div class="row">
+                  <div>
+                    <span class="price">${o.precioSocio.toFixed(2)} €</span>
+                    <span class="muted">/ ${o.unidad}</span>
+                    ${o.descuentoPct > 0 ? `<span class="old-price">${o.precio.toFixed(2)} €</span>` : ''}
+                  </div>
+                  ${o.precioPorKg ? `<span class="badge-kg">${o.precioPorKg.toFixed(2)} €/kg</span>` : ''}
+                </div>
+                ${open ? `
+                  <div class="details">
+                    <div class="detail-box">📘 Folleto: <strong>${o.folleto}</strong></div>
+                    <div class="detail-box">📅 Vigencia: <strong>${o.validez}</strong></div>
+                    ${o.descuentoPct > 0 ? `<div class="detail-box">💰 Ahorro real verificado: <strong>${o.ahorro.toFixed(2)} € (-${o.descuentoPct}%)</strong></div>` : `<div class="detail-box">ℹ️ Este folleto no indicaba precio anterior tachado (solo precio final${o.precioPorKg ? ' y €/kg' : ''}).</div>`}
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          }).join('')}
+        `;
+      }
+
+      if (state.tab === 'recetas') {
+        const evals = evaluarRecetas();
+        app.innerHTML = `
+          <div class="card">
+            <div class="row" style="margin-bottom:8px">
+              <strong>🎯 Objetivo y Dieta</strong>
+              <div class="row" style="gap:6px">
+                <span class="muted">Kcal/día:</span>
+                <input type="number" value="${state.perfil.kcal}" onchange="state.perfil.kcal=this.value;state.planGenerado=null;save();render()" style="width:82px;padding:5px 8px;font-weight:700" />
+              </div>
+            </div>
+            <div class="scroll-x" style="padding-bottom:5px">
+              ${OBJETIVOS.map(o => `<button class="chip chip-dark ${state.perfil.objetivo===o.id?'active':''}" onclick="state.perfil.objetivo='${o.id}';state.planGenerado=null;save();render()">${o.label}</button>`).join('')}
+            </div>
+            <div class="scroll-x" style="padding-bottom:2px">
+              ${DIETAS.map(d => `<button class="chip ${state.perfil.dieta===d.id?'active':''}" onclick="state.perfil.dieta='${d.id}';state.planGenerado=null;save();render()">${d.label}</button>`).join('')}
+            </div>
+          </div>
+
+          <div class="planner-hero">
+            <h3>🛒 Planificador Semanal Automático</h3>
+            <p>Elige las 5 mejores recetas de la base de 100 platos donde el <strong>ingrediente principal (★)</strong> está más descontado.</p>
+            <button class="btn-block" onclick="generarCestaSemanal()">✨ Generar cesta semanal (Top 5)</button>
+            ${state.planGenerado ? `
+              <div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.15);font-size:12px">
+                <strong>✅ ${state.planGenerado.count} productos en oferta añadidos (Ahorro ${state.planGenerado.ahorro} €):</strong>
+                ${state.planGenerado.recetas.map((n,i)=>`<div style="margin-top:3px">• Día ${i+1}: ${n}</div>`).join('')}
+              </div>
+            ` : ''}
+          </div>
+
+          <div class="search-row">
+            <input type="text" placeholder="🔍 Buscar entre las 100 recetas..." value="${state.busquedaReceta}" oninput="state.busquedaReceta=this.value;render()" />
+          </div>
+          <div class="scroll-x">
+            ${TIPOS_COMIDA.map(t => `<button class="chip chip-dark ${state.tipoComida===t.id?'active':''}" onclick="state.tipoComida='${t.id}';render()">${t.label}</button>`).join('')}
+          </div>
+
+          <div class="section-title">Recetas sugeridas (${evals.length})</div>
+          ${evals.slice(0, 40).map(r => {
+            const open = state.expandedReceta === r.id;
+            const idsJson = JSON.stringify(r.idsOf).replace(/"/g, "'");
+            return `
+              <div class="card" style="cursor:pointer" onclick="state.expandedReceta=state.expandedReceta==='${r.id}'?null:'${r.id}';render()">
+                <div class="row" style="align-items:flex-start">
+                  <div class="prod-title" style="margin:0;flex:1">${r.nombre}</div>
+                  <span class="badge-dto" style="${r.dtoPond===0?'background:#475569':''}">${r.dtoPond>0?`-${r.dtoPond}% base`:`${r.cobertura}% oferta`}</span>
+                </div>
+                <div class="macro-row">
+                  <span class="macro-pill">⏱ ${r.mins}m</span>
+                  <span class="macro-pill">🔥 ${r.kcal} kcal</span>
+                  <span class="macro-pill">💪 ${r.prot}g P</span>
+                  <span class="macro-pill">🍞 ${r.carb}g C</span>
+                  <span class="macro-pill">🥑 ${r.grasa}g G</span>
+                </div>
+                ${r.det.map(ing => `
+                  <div class="ing-row ${ing.oferta ? 'ing-sale' : 'ing-std'}">
+                    <span>${ing.peso>=2.5?'<span class="star">★</span>':''}${ing.oferta ? `[${ing.oferta.super}] ${ing.oferta.producto}` : ing.nombre}</span>
+                    <strong>${ing.oferta ? `${ing.oferta.precioSocio.toFixed(2)}€ ${ing.oferta.descuentoPct>0?`(-${ing.oferta.descuentoPct}%)`:''}` : 'Despensa'}</strong>
+                  </div>
+                `).join('')}
+                ${open ? `
+                  <div class="details">
+                    <div class="detail-box"><strong>👨‍🍳 Preparación:</strong> ${r.pasos}</div>
+                    ${r.idsOf.length ? `<button class="btn-block" onclick="addVarios(${idsJson}, event)">+ Añadir ${r.idsOf.length} ingredientes en oferta a la cesta</button>` : ''}
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          }).join('')}
+        `;
+      }
+
+      if (state.tab === 'lista') {
+        const total = enLista.reduce((a, o) => a + o.precioSocio, 0);
+        const grupos = {};
+        enLista.forEach(o => { (grupos[o.super] = grupos[o.super] || []).push(o); });
+
+        app.innerHTML = `
+          <div class="row">
+            <div class="section-title">Tu Cesta Semanal</div>
+            ${enLista.length ? `<button class="btn-del" onclick="state.lista=[];save();render()">Vaciar</button>` : ''}
+          </div>
+          <div class="summary-card">
+            <div class="row">
+              <span>Total estimado (${enLista.length} prod.)</span>
+              <strong style="font-size:22px">${total.toFixed(2)} €</strong>
+            </div>
+            <div style="font-size:12.5px;margin-top:4px;opacity:0.95">🎉 Ahorro real verificado: <strong>${ahorroCesta.toFixed(2)} €</strong></div>
+          </div>
+          ${!enLista.length ? '<p class="muted">Añade ofertas o usa el Planificador Semanal en Recetas.</p>' : ''}
+          ${Object.keys(grupos).map(sup => {
+            const sub = grupos[sup];
+            const subTot = sub.reduce((a, o) => a + o.precioSocio, 0);
+            return `
+              <div class="card">
+                <div class="row" style="margin-bottom:8px">
+                  <span class="badge ${supClass(sup)}">${sup} (${sub.length})</span>
+                  <strong>${subTot.toFixed(2)} €</strong>
+                </div>
+                ${sub.map(it => `
+                  <div class="row" style="padding:7px 0;border-top:1px dashed var(--border);font-size:13px">
+                    <span style="flex:1">${it.producto}</span>
+                    <strong>${it.precioSocio.toFixed(2)} €</strong>
+                    <button class="btn-del" onclick="toggleLista('${it.id}', event)">✕</button>
+                  </div>
+                `).join('')}
+              </div>
+            `;
+          }).join('')}
+        `;
+      }
+
+      if (state.tab === 'gym') {
+        const listaDia = state.rutina[state.diaGym] || [];
+        app.innerHTML = `
+          <div class="section-title">Perfil Físico y Dieta</div>
+          <div class="card">
+            <div class="gym-grid">
+              <div><label class="input-lbl">Peso (kg)</label><input type="number" value="${state.perfil.peso}" onchange="state.perfil.peso=this.value;save()" /></div>
+              <div><label class="input-lbl">Altura (cm)</label><input type="number" value="${state.perfil.altura}" onchange="state.perfil.altura=this.value;save()" /></div>
+              <div><label class="input-lbl">Kcal / día</label><input type="number" value="${state.perfil.kcal}" onchange="state.perfil.kcal=this.value;save()" /></div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <div><label class="input-lbl">Objetivo</label><select onchange="state.perfil.objetivo=this.value;save()">${OBJETIVOS.map(o=>`<option value="${o.id}" ${state.perfil.objetivo===o.id?'selected':''}>${o.label}</option>`).join('')}</select></div>
+              <div><label class="input-lbl">Dieta</label><select onchange="state.perfil.dieta=this.value;save()">${DIETAS.map(d=>`<option value="${d.id}" ${state.perfil.dieta===d.id?'selected':''}>${d.label}</option>`).join('')}</select></div>
+            </div>
+          </div>
+
+          <div class="section-title">Rutina por Día</div>
+          <div class="scroll-x">
+            ${DIAS.map(d => `<button class="chip chip-dark ${state.diaGym===d?'active':''}" onclick="state.diaGym='${d}';render()">${d.slice(0,3)} (${(state.rutina[d]||[]).length})</button>`).join('')}
+          </div>
+          <div class="card">
+            <input type="text" placeholder="Enfoque (ej. Pecho + Tríceps)" value="${state.enfoque[state.diaGym]||''}" onchange="state.enfoque[state.diaGym]=this.value;save()" style="margin-bottom:8px" />
+            <div class="gym-form">
+              <input type="text" id="ej-n" placeholder="Ejercicio" />
+              <input type="text" id="ej-s" placeholder="4x10" />
+              <input type="number" id="ej-p" placeholder="Kg" />
+              <button class="btn-sm" onclick="addEj()">+</button>
+            </div>
+          </div>
+          ${listaDia.map(ej => `
+            <div class="card row">
+              <div><strong>${ej.nombre}</strong><div class="muted">${ej.series} • ${ej.peso} kg</div></div>
+              <button class="btn-del" onclick="delEj('${ej.id}')">Borrar</button>
+            </div>
+          `).join('')}
+        `;
+      }
+    }
+
+    applyTheme();
+    render();
+    cargarOfertasAuto(false);
+  </script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+pymupdf
+pytesseract
+groq
+curl_cffi
+pillow
+playwright
