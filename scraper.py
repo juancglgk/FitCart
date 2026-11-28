@@ -32,8 +32,8 @@ except Exception:
 
 
 # Configuración (sobrescribible con variables de entorno en GitHub Actions)
-MODELO_PREFERIDO = os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile")
-PAUSA_ENTRE_PAGINAS_SEG = float(os.environ.get("PAUSA_PAGINAS_SEG", "2.0"))
+MODELO_PREFERIDO = os.environ.get("GROQ_MODEL", "openai/gpt-oss-20b")
+PAUSA_ENTRE_PAGINAS_SEG = float(os.environ.get("PAUSA_PAGINAS_SEG", "5.0"))
 URL_TIENDA_DIA = os.environ.get(
     "URL_TIENDA_DIA",
     "https://www.dia.es/tiendas/buscador-folletos/madrid/madrid/28017/9870",
@@ -227,30 +227,195 @@ def extraer_json_robusto(texto: str) -> dict:
 
 
 def obtener_lista_modelos_groq(client: Groq, preferido: str) -> list:
-    """Devuelve lista ordenada de modelos válidos para hacer fallback automático si uno agota cuota."""
+    """Devuelve lista ordenada de modelos válidos para rotar carga y hacer fallback."""
+    excluidos = (
+        "whisper", "guard", "safeguard", "prompt-guard", "tts",
+        "orpheus", "playai", "allam", "embed", "vision", "audio",
+    )
+    orden_deseado = [
+        preferido,
+        "openai/gpt-oss-20b",
+        "openai/gpt-oss-120b",
+        "qwen/qwen3.8-27b",
+        "llama-3.3-70b-versatile",
+        "llama-3.1-8b-instant",
+    ]
     try:
         disponibles = [
             m.id
             for m in client.models.list().data
-            if not any(
-                x in m.id.lower()
-                for x in ["whisper", "guard", "tts", "orpheus", "playai", "gpt-oss", "r1", "embed", "vision", "audio"]
-            )
+            if not any(x in m.id.lower() for x in excluidos)
         ]
     except Exception as e:
         print(f"⚠️ No se pudo listar modelos Groq ({e}); usando lista por defecto.")
-        return [preferido, "llama-3.1-8b-instant"]
+        return ["openai/gpt-oss-20b", "openai/gpt-oss-120b", "qwen/qwen3.8-27b"]
 
-    orden_deseado = [preferido, "llama-3.3-70b-versatile", "llama-3.1-8b-instant", "llama3-70b-8192", "llama3-8b-8192", "gemma2-9b-it"]
     seleccion = []
     for pref in orden_deseado:
+        if not pref:
+            continue
         for m in disponibles:
-            if pref.lower() in m.lower() and m not in seleccion:
+            if pref.lower() == m.lower() and m not in seleccion:
                 seleccion.append(m)
     for m in disponibles:
-        if "llama" in m.lower() and m not in seleccion:
+        if m not in seleccion:
             seleccion.append(m)
-    return seleccion or disponibles[:2]
+
+    return seleccion[:4] or ["openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
+
+
+def procesar_pdf_con_groq(
+    doc: pymupdf.Document,
+    supermercado: str,
+    api_key: str,
+    folleto_nombre: str = "Folleto semanal",
+    validez_defecto: str = "Consulta vigencia en folleto",
+    max_paginas: int = MAX_PAGINAS_POR_FOLLETO,
+) -> list:
+    total_pags = min(max_paginas, len(doc))
+    print(f"[{supermercado}] '{folleto_nombre}' ({len(doc)} págs) -> analizando hasta {total_pags} págs...")
+
+    client = Groq(api_key=api_key, timeout=30.0, max_retries=0)
+    modelos_activos = obtener_lista_modelos_groq(client, MODELO_PREFERIDO)
+    print(f"   🤖 Modelos Groq en rotación: {modelos_activos}")
+
+    nombre_socio = "Lidl Plus" if supermercado == "Lidl" else "Club DIA"
+    resultados = []
+    saltadas = 0
+    turno_modelo = 0
+
+    for i in range(total_pags):
+        if not modelos_activos:
+            print("   ⛔ Todos los modelos Groq agotaron cuota diaria. Deteniendo este folleto.")
+            break
+
+        texto_nativo = doc[i].get_text().strip()
+        if len(texto_nativo) > 250:
+            txt = texto_nativo
+        else:
+            pix = doc[i].get_pixmap(dpi=130)
+            img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
+            try:
+                txt = pytesseract.image_to_string(img, lang="spa", config="--psm 6", timeout=15)
+            except RuntimeError:
+                print(f"   ⚠️ Timeout OCR en pág {i+1}, saltando...")
+                saltadas += 1
+                continue
+
+        if not pagina_parece_alimentacion(txt):
+            saltadas += 1
+            continue
+
+        prompt = f"""Eres un extractor EXACTO de precios de folletos de supermercado en España.
+Extrae TODOS los productos de alimentación y bebidas de esta página {i+1} del folleto "{folleto_nombre}" de {supermercado} España.
+
+REGLAS CRÍTICAS ANTI-ERROR:
+1. NUNCA confundas el precio por kilo/litro ("13,27 €/kg") con el precio anterior del producto.
+   - "precio": precio normal del envase/unidad sin {nombre_socio}.
+   - "precioSocio": precio final rebajado o con {nombre_socio} del MISMO envase. Si no hay rebaja, repite "precio".
+   - "precioAnterior": SOLO si aparece explícitamente tachado ("antes X €") del MISMO envase. Si no, pon null.
+   - "precioPorKg": si aparece €/kg o €/l, pon el número (ej. 13.27). Si no, null.
+   - "descuentoExplicito": si aparece sello "-25%" pon 25. Si es "2ª ud al 50%" pon 25. Si no, null.
+2. Usa PUNTO decimal (ej: 2.49). Corrige céntimos pegados ("249 €" -> 2.49).
+3. Ignora droguería, limpieza, ropa, bazar, herramientas, mascotas o juguetes. Si no hay comida, devuelve {{"ofertas": []}}.
+4. "tag" SOLO puede ser: "proteina", "carbo", "verdura", "lacteo", "otro".
+5. Devuelve EXCLUSIVAMENTE JSON válido:
+{{"ofertas": [{{"producto": "Nombre + marca + peso", "precio": 2.49, "precioSocio": 1.99, "precioAnterior": 2.49, "precioPorKg": 13.27, "descuentoExplicito": 20, "unidad": "pack", "tag": "proteina", "validez": "{validez_defecto}"}}]}}
+
+Texto pág {i+1}:
+{txt[:3500]}"""
+
+        res = ""
+        max_intentos = max(4, len(modelos_activos) + 1)
+
+        for intento in range(max_intentos):
+            if not modelos_activos:
+                break
+
+            modelo_actual = modelos_activos[(turno_modelo + intento) % len(modelos_activos)]
+            try:
+                print(f"   [{supermercado} | {folleto_nombre[:20]}] Pág {i+1}/{total_pags} ({modelo_actual})...")
+                kwargs = dict(
+                    model=modelo_actual,
+                    messages=[{"role": "user", "content": prompt}],
+                    temperature=0.05,
+                    max_tokens=1500,
+                )
+                try:
+                    res = client.chat.completions.create(
+                        **kwargs, response_format={"type": "json_object"}
+                    ).choices[0].message.content or ""
+                except RateLimitError:
+                    raise
+                except Exception:
+                    res = client.chat.completions.create(**kwargs).choices[0].message.content or ""
+                break
+
+            except RateLimitError as rl_err:
+                msg_err = str(rl_err).lower()
+                if "tokens per day" in msg_err or "tpd" in msg_err:
+                    print(f"   🔄 Cuota diaria (TPD) agotada en {modelo_actual}. Retirándolo de la rotación.")
+                    modelos_activos.remove(modelo_actual)
+                    time.sleep(2)
+                elif len(modelos_activos) > 1:
+                    print(f"   ⏳ RateLimit temporal en {modelo_actual}. Probando siguiente modelo en 3s...")
+                    time.sleep(3)
+                else:
+                    espera = min(25, 10 * (intento + 1))
+                    print(f"   ⏳ RateLimit temporal en {modelo_actual}. Esperando {espera}s...")
+                    time.sleep(espera)
+
+            except Exception as exc:
+                print(f"   ⚠️ Error Groq en pág {i+1} ({modelo_actual}): {exc}")
+                time.sleep(3)
+
+        turno_modelo += 1
+
+        datos = extraer_json_robusto(res)
+        for item in datos.get("ofertas", []):
+            nombre = str(item.get("producto", "")).strip()
+            if not nombre:
+                continue
+            unidad = str(item.get("unidad") or "ud").strip()
+            p_norm, p_oferta, p_kg, dto, ahorro = validar_y_calcular_descuento(
+                nombre=nombre,
+                precio_raw=item.get("precio"),
+                precio_socio_raw=item.get("precioSocio"),
+                precio_anterior_raw=item.get("precioAnterior"),
+                precio_kg_raw=item.get("precioPorKg"),
+                dto_explicito_raw=item.get("descuentoExplicito"),
+                unidad=unidad,
+            )
+            if not (0 < p_oferta < 250):
+                continue
+
+            resultados.append(
+                {
+                    "id": "",
+                    "region": "ES",
+                    "super": supermercado,
+                    "supermercado": supermercado,
+                    "producto": nombre,
+                    "precio": p_norm,
+                    "precioSocio": p_oferta,
+                    "precioAnterior": p_norm if dto > 0 else None,
+                    "precioPorKg": p_kg,
+                    "descuentoPct": dto,
+                    "ahorro": ahorro,
+                    "unidad": unidad,
+                    "tag": normalizar_tag(item.get("tag", "otro"), nombre),
+                    "folleto": folleto_nombre,
+                    "validez": str(item.get("validez") or validez_defecto).strip(),
+                    "pagina": i + 1,
+                    "actualizado": HOY_ISO,
+                }
+            )
+
+        if i < total_pags - 1 and PAUSA_ENTRE_PAGINAS_SEG > 0:
+            time.sleep(PAUSA_ENTRE_PAGINAS_SEG)
+
+    print(f"   [{supermercado}] '{folleto_nombre}': {len(resultados)} ofertas extraídas ({saltadas} págs no-alimentación saltadas).")
+    return deduplicar_ofertas(resultados)
 
 
 def ordenar_ofertas(ofertas: list) -> list:
