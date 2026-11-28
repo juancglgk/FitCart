@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
 """
-FitCart España — Scraper Automático Multi-Folleto (Lidl ES + DIA ES) v4
-Mejoras clave para evitar que las ofertas dejen de actualizarse:
-- Pre-filtrado rápido local: descarta páginas sin precios o de bazar antes de llamar a Groq (ahorra >50% de tiempo y tokens)
-- Fallback automático de modelo Groq (llama-3.3-70b-versatile -> llama-3.1-8b-instant) si se alcanza cuota
-- Intercepción de red en Playwright para capturar PDFs dinámicos de DIA
-- Tiempos optimizados para completarse sobradamente dentro del límite de GitHub Actions
-- Añade fecha de actualización (actualizado) a cada oferta para que la app muestre la frescura real
+FitCart España — Scraper Automático Multi-Folleto (Lidl ES + DIA ES) v4.1
+Mejoras aplicadas:
+- Logs en tiempo real (line_buffering=True) para GitHub Actions
+- Rotación automática (round-robin) entre modelos activos de Groq para sumar cuotas TPM
+- Deduplicación de folletos de Lidl por título y URL de PDF (evita descargar el mismo catálogo 3 veces)
+- Timeout en cliente Groq y en OCR de Tesseract (dpi=130) para evitar bloqueos silenciosos
+- Pre-filtrado rápido local de páginas sin precios o de bazar antes de llamar a Groq
 """
 
 import asyncio
 import json
 import os
 import re
-import time
 import sys
+import time
 from datetime import date, timedelta
 from urllib.parse import parse_qs, urljoin, urlparse
 
@@ -112,7 +112,6 @@ def pagina_parece_alimentacion(txt: str) -> bool:
     """Filtra páginas sin precios o puramente de bazar/herramientas antes de gastar cuota Groq."""
     if len(txt.strip()) < 45:
         return False
-    # Debe tener al menos un número que parezca precio (ej: 1,99 / 2.49 / €)
     if not re.search(r"(€|\d+[.,]\d{2})", txt):
         return False
     low = txt.lower()
@@ -262,6 +261,31 @@ def obtener_lista_modelos_groq(client: Groq, preferido: str) -> list:
             seleccion.append(m)
 
     return seleccion[:4] or ["openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
+
+
+def ordenar_ofertas(ofertas: list) -> list:
+    return sorted(
+        ofertas,
+        key=lambda x: (x.get("descuentoPct", 0), x.get("ahorro", 0.0), -x.get("precioSocio", 0.0)),
+        reverse=True,
+    )
+
+
+def deduplicar_ofertas(ofertas: list) -> list:
+    mapa = {}
+    for o in ofertas:
+        sup = str(o.get("super", "")).strip().lower()
+        clave = f"{sup}::{re.sub(r'[^a-z0-9]', '', str(o.get('producto', '')).lower())}"
+        if not clave.endswith("::"):
+            if clave not in mapa:
+                mapa[clave] = o
+            else:
+                prev = mapa[clave]
+                if (o["precioSocio"] < prev["precioSocio"]) or (
+                    o["precioSocio"] == prev["precioSocio"] and o["descuentoPct"] > prev["descuentoPct"]
+                ):
+                    mapa[clave] = o
+    return ordenar_ofertas(list(mapa.values()))
 
 
 def procesar_pdf_con_groq(
@@ -418,169 +442,6 @@ Texto pág {i+1}:
     return deduplicar_ofertas(resultados)
 
 
-def ordenar_ofertas(ofertas: list) -> list:
-    return sorted(
-        ofertas,
-        key=lambda x: (x.get("descuentoPct", 0), x.get("ahorro", 0.0), -x.get("precioSocio", 0.0)),
-        reverse=True,
-    )
-
-
-def deduplicar_ofertas(ofertas: list) -> list:
-    mapa = {}
-    for o in ofertas:
-        sup = str(o.get("super", "")).strip().lower()
-        clave = f"{sup}::{re.sub(r'[^a-z0-9]', '', str(o.get('producto', '')).lower())}"
-        if not clave.endswith("::"):
-            if clave not in mapa:
-                mapa[clave] = o
-            else:
-                prev = mapa[clave]
-                if (o["precioSocio"] < prev["precioSocio"]) or (
-                    o["precioSocio"] == prev["precioSocio"] and o["descuentoPct"] > prev["descuentoPct"]
-                ):
-                    mapa[clave] = o
-    return ordenar_ofertas(list(mapa.values()))
-
-
-def procesar_pdf_con_groq(
-    doc: pymupdf.Document,
-    supermercado: str,
-    api_key: str,
-    folleto_nombre: str = "Folleto semanal",
-    validez_defecto: str = "Consulta vigencia en folleto",
-    max_paginas: int = MAX_PAGINAS_POR_FOLLETO,
-) -> list:
-    total_pags = min(max_paginas, len(doc))
-    print(f"[{supermercado}] '{folleto_nombre}' ({len(doc)} págs) -> analizando hasta {total_pags} págs...")
-
-    client = Groq(api_key=api_key, timeout=30.0, max_retries=0)
-    modelos = obtener_lista_modelos_groq(client, MODELO_PREFERIDO)
-    idx_modelo = 0
-    print(f"   🤖 Modelos Groq disponibles (con fallback): {modelos[:3]}")
-
-    nombre_socio = "Lidl Plus" if supermercado == "Lidl" else "Club DIA"
-    resultados = []
-    saltadas = 0
-
-    for i in range(total_pags):
-        texto_nativo = doc[i].get_text().strip()
-        if len(texto_nativo) > 250:
-            txt = texto_nativo
-        else:
-            pix = doc[i].get_pixmap(dpi=130)
-            img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
-            try:
-                txt = pytesseract.image_to_string(img, lang="spa", config="--psm 6", timeout=15)
-            except RuntimeError:
-                print(f"   ⚠️ Timeout OCR en pág {i+1}, saltando...")
-                continue
-
-        if not pagina_parece_alimentacion(txt):
-            saltadas += 1
-            continue
-
-        prompt = f"""Eres un extractor EXACTO de precios de folletos de supermercado en España.
-Extrae TODOS los productos de alimentación y bebidas de esta página {i+1} del folleto "{folleto_nombre}" de {supermercado} España.
-
-REGLAS CRÍTICAS ANTI-ERROR:
-1. NUNCA confundas el precio por kilo/litro ("13,27 €/kg") con el precio anterior del producto.
-   - "precio": precio normal del envase/unidad sin {nombre_socio}.
-   - "precioSocio": precio final rebajado o con {nombre_socio} del MISMO envase. Si no hay rebaja, repite "precio".
-   - "precioAnterior": SOLO si aparece explícitamente tachado ("antes X €") del MISMO envase. Si no, pon null.
-   - "precioPorKg": si aparece €/kg o €/l, pon el número (ej. 13.27). Si no, null.
-   - "descuentoExplicito": si aparece sello "-25%" pon 25. Si es "2ª ud al 50%" pon 25. Si no, null.
-2. Usa PUNTO decimal (ej: 2.49). Corrige céntimos pegados ("249 €" -> 2.49).
-3. Ignora droguería, limpieza, ropa, bazar, herramientas, mascotas o juguetes. Si no hay comida, devuelve {{"ofertas": []}}.
-4. "tag" SOLO puede ser: "proteina", "carbo", "verdura", "lacteo", "otro".
-5. Devuelve EXCLUSIVAMENTE JSON válido:
-{{"ofertas": [{{"producto": "Nombre + marca + peso", "precio": 2.49, "precioSocio": 1.99, "precioAnterior": 2.49, "precioPorKg": 13.27, "descuentoExplicito": 20, "unidad": "pack", "tag": "proteina", "validez": "{validez_defecto}"}}]}}
-
-Texto pág {i+1}:
-{txt[:5000]}"""
-
-        res = ""
-        for intento in range(4):
-            modelo_actual = modelos[min(idx_modelo, len(modelos) - 1)]
-            try:
-                print(f"   [{supermercado} | {folleto_nombre[:20]}] Pág {i+1}/{total_pags} ({modelo_actual})...")
-                kwargs = dict(
-                    model=modelo_actual,
-                    messages=[{"role": "user", "content": prompt}],
-                    temperature=0.05,
-                    max_tokens=2048,
-                )
-                try:
-                    res = client.chat.completions.create(
-                        **kwargs, response_format={"type": "json_object"}
-                    ).choices[0].message.content or ""
-                except RateLimitError:
-                    raise
-                except Exception:
-                    res = client.chat.completions.create(**kwargs).choices[0].message.content or ""
-                break
-            except RateLimitError as rl_err:
-                msg_err = str(rl_err).lower()
-                # Si se agotó cuota diaria (TPD) o llevamos 2 fallos seguidos, cambiar al siguiente modelo
-                if ("tokens per day" in msg_err or "tpd" in msg_err or intento >= 1) and idx_modelo + 1 < len(modelos):
-                    idx_modelo += 1
-                    print(f"   🔄 Cuota agotada en {modelo_actual}. Cambiando a fallback: {modelos[idx_modelo]}")
-                    time.sleep(3)
-                else:
-                    espera = min(20, 8 * (intento + 1))
-                    print(f"   ⏳ RateLimit temporal en {modelo_actual}. Esperando {espera}s...")
-                    time.sleep(espera)
-            except Exception as exc:
-                print(f"   ⚠️ Error Groq en pág {i+1}: {exc}")
-                time.sleep(3)
-
-        datos = extraer_json_robusto(res)
-        for item in datos.get("ofertas", []):
-            nombre = str(item.get("producto", "")).strip()
-            if not nombre:
-                continue
-            unidad = str(item.get("unidad") or "ud").strip()
-            p_norm, p_oferta, p_kg, dto, ahorro = validar_y_calcular_descuento(
-                nombre=nombre,
-                precio_raw=item.get("precio"),
-                precio_socio_raw=item.get("precioSocio"),
-                precio_anterior_raw=item.get("precioAnterior"),
-                precio_kg_raw=item.get("precioPorKg"),
-                dto_explicito_raw=item.get("descuentoExplicito"),
-                unidad=unidad,
-            )
-            if not (0 < p_oferta < 250):
-                continue
-
-            resultados.append(
-                {
-                    "id": "",
-                    "region": "ES",
-                    "super": supermercado,
-                    "supermercado": supermercado,
-                    "producto": nombre,
-                    "precio": p_norm,
-                    "precioSocio": p_oferta,
-                    "precioAnterior": p_norm if dto > 0 else None,
-                    "precioPorKg": p_kg,
-                    "descuentoPct": dto,
-                    "ahorro": ahorro,
-                    "unidad": unidad,
-                    "tag": normalizar_tag(item.get("tag", "otro"), nombre),
-                    "folleto": folleto_nombre,
-                    "validez": str(item.get("validez") or validez_defecto).strip(),
-                    "pagina": i + 1,
-                    "actualizado": HOY_ISO,
-                }
-            )
-
-        if i < total_pags - 1 and PAUSA_ENTRE_PAGINAS_SEG > 0:
-            time.sleep(PAUSA_ENTRE_PAGINAS_SEG)
-
-    print(f"   [{supermercado}] '{folleto_nombre}': {len(resultados)} ofertas extraídas ({saltadas} págs no-alimentación saltadas).")
-    return deduplicar_ofertas(resultados)
-
-
 def fecha_en_rango(f_ini_str: str, f_fin_str: str) -> bool:
     hoy = date.today()
     try:
@@ -613,6 +474,7 @@ def obtener_folletos_lidl_es() -> list:
         return []
 
     flyers = []
+
     def buscar_flyers(obj):
         if isinstance(obj, dict):
             if ("flyerJson" in obj or "flyerIdentifier" in obj or "slug" in obj) and ("title" in obj or "name" in obj):
@@ -627,11 +489,15 @@ def obtener_folletos_lidl_es() -> list:
     evitar = ["bazar", "moda", "hogar", "jardín", "jardin", "parkside", "crivit", "juguete", "bricolaje", "textil", "esmara", "viajes", "flores"]
 
     vistos = set()
+    titulos_vistos = set()
+    pdfs_vistos = set()
     folletos_descargados = []
 
     for f in flyers:
         titulo = str(f.get("title") or f.get("name") or "Folleto Lidl").strip()
         if any(e in titulo.lower() for e in evitar):
+            continue
+        if titulo.lower() in titulos_vistos:
             continue
 
         slug = f.get("flyerIdentifier") or f.get("slug")
@@ -653,8 +519,10 @@ def obtener_folletos_lidl_es() -> list:
                 continue
 
             pdf_url = flyer_obj.get("pdfUrl") or flyer_obj.get("hiResPdfUrl")
-            if not pdf_url:
+            if not pdf_url or pdf_url in pdfs_vistos:
                 continue
+            pdfs_vistos.add(pdf_url)
+            titulos_vistos.add(titulo.lower())
 
             validez = f"Del {f_ini} al {f_fin}" if (f_ini and f_fin) else "Folleto activo Lidl"
             print(f"[Lidl] Descargando: '{titulo}' ({validez})...")
@@ -731,7 +599,6 @@ async def obtener_folletos_dia_playwright(url_tienda: str) -> list:
         )
         page = await context.new_page()
 
-        # Interceptar peticiones de red para cazar PDFs cargados por JS/iframes
         def on_response(resp):
             u = resp.url
             ct = (resp.headers.get("content-type") or "").lower()
