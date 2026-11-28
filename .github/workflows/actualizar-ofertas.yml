@@ -10,14 +10,21 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: actualizar-ofertas
+  cancel-in-progress: false
+
 jobs:
   scrape-ofertas:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Ampliado de 10 a 35 min para evitar cortes a mitad de la extracción OCR + Groq
+    timeout-minutes: 35
 
     steps:
       - name: Descargar repositorio
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Configurar Python (con caché de pip)
         uses: actions/setup-python@v5
@@ -52,6 +59,9 @@ jobs:
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           PYTHONUNBUFFERED: "1"
+          PAUSA_PAGINAS_SEG: "2"
+          MAX_FOLLETOS_POR_SUPER: "3"
+          MAX_PAGINAS_POR_FOLLETO: "45"
         run: python -u scraper.py
 
       - name: Verificar ofertas.json generado
@@ -60,7 +70,7 @@ jobs:
             echo "❌ Error: scraper.py no generó ofertas.json"
             exit 1
           fi
-          python -c "import json; d=json.load(open('ofertas.json', encoding='utf-8')); print(f'✅ Ofertas encontradas: {len(d)}')"
+          python -c "import json; d=json.load(open('ofertas.json', encoding='utf-8')); print(f'✅ Total ofertas: {len(d)} | Lidl: {sum(1 for x in d if x.get("super")=="Lidl")} | DIA: {sum(1 for x in d if x.get("super")=="DIA")}')"
 
       - name: Guardar y publicar ofertas.json si hubo cambios
         run: |
@@ -70,7 +80,7 @@ jobs:
           if git diff --staged --quiet; then
             echo "ℹ️ No hay cambios en ofertas.json respecto a la versión anterior."
           else
-            git commit -m "Actualización automática de ofertas"
-            git pull --rebase origin "${GITHUB_REF_NAME}"
-            git push
+            git commit -m "chore: actualización automática de ofertas ($(date +'%Y-%m-%d'))"
+            git pull --rebase --autostash origin "${GITHUB_REF_NAME}"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
