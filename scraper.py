@@ -14,6 +14,7 @@ import json
 import os
 import re
 import time
+import sys
 from datetime import date, timedelta
 from urllib.parse import parse_qs, urljoin, urlparse
 
@@ -288,7 +289,7 @@ def procesar_pdf_con_groq(
     total_pags = min(max_paginas, len(doc))
     print(f"[{supermercado}] '{folleto_nombre}' ({len(doc)} págs) -> analizando hasta {total_pags} págs...")
 
-    client = Groq(api_key=api_key)
+    client = Groq(api_key=api_key, timeout=30.0, max_retries=0)
     modelos = obtener_lista_modelos_groq(client, MODELO_PREFERIDO)
     idx_modelo = 0
     print(f"   🤖 Modelos Groq disponibles (con fallback): {modelos[:3]}")
@@ -302,9 +303,13 @@ def procesar_pdf_con_groq(
         if len(texto_nativo) > 250:
             txt = texto_nativo
         else:
-            pix = doc[i].get_pixmap(dpi=160)
+            pix = doc[i].get_pixmap(dpi=130)
             img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
-            txt = pytesseract.image_to_string(img, lang="spa", config="--psm 6")
+            try:
+                txt = pytesseract.image_to_string(img, lang="spa", config="--psm 6", timeout=15)
+            except RuntimeError:
+                print(f"   ⚠️ Timeout OCR en pág {i+1}, saltando...")
+                continue
 
         if not pagina_parece_alimentacion(txt):
             saltadas += 1
@@ -344,6 +349,8 @@ Texto pág {i+1}:
                     res = client.chat.completions.create(
                         **kwargs, response_format={"type": "json_object"}
                     ).choices[0].message.content or ""
+                except RateLimitError:
+                    raise
                 except Exception:
                     res = client.chat.completions.create(**kwargs).choices[0].message.content or ""
                 break
@@ -631,6 +638,7 @@ async def obtener_folletos_dia_playwright(url_tienda: str) -> list:
 
 
 def main():
+    sys.stdout.reconfigure(line_buffering=True)
     t0 = time.time()
     api_key = os.environ.get("GROQ_API_KEY", "").strip()
     if not api_key:
