@@ -22,12 +22,12 @@ jobs:
 
     steps:
       - name: Descargar repositorio
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Configurar Python (con caché de pip)
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.11'
           cache: 'pip'
@@ -40,7 +40,7 @@ jobs:
         run: echo "version=$(python -c 'import playwright; print(playwright.__version__)' 2>/dev/null || echo 'latest')" >> $GITHUB_OUTPUT
 
       - name: Caché de navegador Chromium (Playwright)
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         id: playwright-cache
         with:
           path: ~/.cache/ms-playwright
