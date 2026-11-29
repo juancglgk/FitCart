@@ -59,9 +59,9 @@ jobs:
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           PYTHONUNBUFFERED: "1"
-          PAUSA_PAGINAS_SEG: "2"
-          MAX_FOLLETOS_POR_SUPER: "3"
-          MAX_PAGINAS_POR_FOLLETO: "45"
+          PAUSA_PAGINAS_SEG: "4"
+          MAX_FOLLETOS_POR_SUPER: "2"
+          MAX_PAGINAS_POR_FOLLETO: "100"
         run: python -u scraper.py
 
       - name: Verificar JSON generado
