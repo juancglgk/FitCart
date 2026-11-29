@@ -368,7 +368,7 @@ JSON exacto:
                     model=modelo_actual,
                     messages=[{"role": "user", "content": prompt}],
                     temperature=0.05,
-                    max_tokens=4096,
+                    max_tokens=1800,
                 )
                 try:
                     res = client.chat.completions.create(
