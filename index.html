@@ -108,6 +108,14 @@
     .input:focus { border-color: var(--primary); }
     select.input { width: auto; min-width: 130px; cursor: pointer; }
 
+    .filter-bar-extra {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 9px 12px; margin-bottom: 10px; font-size: 0.82rem; font-weight: 600;
+    }
+    .switch-label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; }
+    .switch-label input { width: 17px; height: 17px; accent-color: var(--primary); cursor: pointer; }
+
     .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px; scrollbar-width: none; }
     .chips::-webkit-scrollbar { display: none; }
     .chip {
@@ -116,6 +124,7 @@
       transition: all 0.15s;
     }
     .chip.active { background: var(--primary); color: #fff; border-color: var(--primary); box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25); }
+    .chip.active-indigo { background: var(--accent); color: #fff; border-color: var(--accent); box-shadow: 0 4px 12px rgba(99, 102, 241, 0.25); }
 
     /* Cards */
     .card {
@@ -217,6 +226,16 @@
     .timer-display { font-size: 2.5rem; font-weight: 900; font-variant-numeric: tabular-nums; letter-spacing: 2px; margin: 6px 0 10px; color: #34d399; }
     .timer-btns { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; }
     .form-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin: 8px 0; }
+    .routine-row-grid { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr auto; gap: 6px; align-items: center; margin-top: 8px; }
+    @media (max-width: 560px) {
+      .routine-row-grid { grid-template-columns: 1fr 1fr 1fr; }
+      .routine-row-grid .rut-ej-input { grid-column: 1 / -1; }
+      .routine-row-grid .rut-del-btn { grid-column: 1 / -1; width: 100%; }
+    }
+    .routine-ex-card {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px; margin-top: 8px;
+    }
     .gym-log-item {
       display: flex; justify-content: space-between; align-items: center; gap: 10px;
       padding: 10px 12px; background: var(--surface-2); border-radius: 12px; margin-top: 8px;
@@ -259,7 +278,7 @@
     #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
     .empty-state { text-align: center; padding: 34px 18px; color: var(--muted); font-size: 0.9rem; }
-    .section-title { font-size: 0.95rem; font-weight: 800; margin: 4px 0 10px; display: flex; justify-content: space-between; align-items: center; }
+    .section-title { font-size: 0.95rem; font-weight: 800; margin: 4px 0 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   </style>
 </head>
 <body>
@@ -309,6 +328,14 @@
           <option value="precio">⬇️ Precio</option>
           <option value="kg">⚖️ €/kg</option>
         </select>
+      </div>
+
+      <div class="filter-bar-extra">
+        <label class="switch-label" for="toggleHideDrinks">
+          <input type="checkbox" id="toggleHideDrinks" checked />
+          <span>🚫 Ocultar alcohol y bebidas</span>
+        </label>
+        <span id="hiddenDrinksCount" style="color:var(--muted); font-size:0.74rem;"></span>
       </div>
 
       <div class="chips" id="superChips">
@@ -423,21 +450,19 @@
         </div>
       </div>
 
-      <!-- Rutinas rápidas -->
+      <!-- Creador de Rutinas Personalizadas por Día (Día 1, Día 2...) -->
       <div class="card">
-        <div class="section-title">🏋️ Rutinas rápidas (1 toque)</div>
-        <div class="chips" style="margin-bottom:6px;">
-          <button class="chip" onclick="loadRoutine('ppl_push')">Push (Pecho/Hombro/Tríceps)</button>
-          <button class="chip" onclick="loadRoutine('ppl_pull')">Pull (Espalda/Bíceps)</button>
-          <button class="chip" onclick="loadRoutine('ppl_legs')">Pierna Completa</button>
-          <button class="chip" onclick="loadRoutine('fullbody')">Full Body 3 días</button>
+        <div class="section-title">
+          <span>🗓️ Mis Rutinas por Día</span>
+          <button id="btnAddDay" class="btn btn-sm btn-accent" onclick="addRoutineDay()">+ Nuevo Día</button>
         </div>
-        <div id="routinePreview" style="font-size:0.8rem; color:var(--muted);">Elige una rutina para precargar ejercicios o registra el tuyo abajo.</div>
+        <div class="chips" id="routineDayChips" style="margin-bottom:8px;"></div>
+        <div id="customRoutineEditor"></div>
       </div>
 
       <!-- Registrar serie -->
       <div class="card">
-        <div class="section-title">📝 Registrar ejercicio / serie</div>
+        <div class="section-title">📝 Registrar serie realizada</div>
         <input id="gymExercise" class="input" type="text" placeholder="Ej: Press banca, Sentadilla, Dominadas..." list="exerciseSuggestions" />
         <datalist id="exerciseSuggestions">
           <option value="Press banca barra"></option>
@@ -507,16 +532,40 @@
 
   <script>
     // =========================================================================
-    // DATOS: 100 RECETAS & RUTINAS GYM
+    // DATOS: 100 RECETAS & RUTINAS GYM POR DÍA
     // =========================================================================
     const RECETAS = [{"id": "r1", "n": "Porridge proteico de avena y plátano", "tipo": "desayuno", "dietas": ["proteica", "equilibrada", "baja_grasa"], "obj": ["volumen", "mantenimiento"], "t": "8 min", "kcal": 430, "p": 30, "c": 58, "g": 8, "ing": ["avena", "leche", "platano", "yogur"], "pasos": "Cuece 60g de avena en leche 5 min, añade yogur proteico y plátano en rodajas con canela."}, {"id": "r2", "n": "Tostadas de aguacate, pavo y huevo poché", "tipo": "desayuno", "dietas": ["proteica", "equilibrada"], "obj": ["definicion", "mantenimiento"], "t": "10 min", "kcal": 410, "p": 28, "c": 32, "g": 18, "ing": ["pan", "aguacate", "pavo", "huevo"], "pasos": "Tuesta pan integral, unta aguacate machacado con limón, añade pavo y huevo poché."}, {"id": "r3", "n": "Tortitas fit de avena, clara y canela", "tipo": "desayuno", "dietas": ["proteica", "baja_grasa"], "obj": ["definicion", "mantenimiento", "volumen"], "t": "12 min", "kcal": 360, "p": 32, "c": 42, "g": 6, "ing": ["avena", "huevo", "platano", "leche"], "pasos": "Tritura avena, claras, medio plátano y chorrito de leche. Dora 2 min por lado en sartén."}, {"id": "r4", "n": "Bowl de queso fresco batido, frutos rojos y nueces", "tipo": "desayuno", "dietas": ["proteica", "keto", "equilibrada"], "obj": ["definicion", "mantenimiento"], "t": "3 min", "kcal": 320, "p": 28, "c": 18, "g": 14, "ing": ["queso", "fresa", "yogur"], "pasos": "Sirve queso fresco batido 0% con frutos rojos y un puñado de nueces picadas."}, {"id": "r5", "n": "Revuelto de 3 huevos con espinacas y queso feta", "tipo": "desayuno", "dietas": ["proteica", "keto"], "obj": ["definicion", "mantenimiento"], "t": "7 min", "kcal": 350, "p": 27, "c": 5, "g": 24, "ing": ["huevo", "espinaca", "queso"], "pasos": "Saltea espinacas 1 min, añade 3 huevos batidos y desmenuza queso feta al cuajar."}, {"id": "r6", "n": "Tostada mediterránea de tomate, jamón serrano y AOVE", "tipo": "desayuno", "dietas": ["equilibrada", "proteica"], "obj": ["mantenimiento", "volumen"], "t": "5 min", "kcal": 380, "p": 22, "c": 38, "g": 14, "ing": ["pan", "tomate", "jamon"], "pasos": "Ralla tomate fresco sobre pan integral tostado, añade un hilo de aceite y jamón serrano."}, {"id": "r7", "n": "Yogur Skyr con manzana asada y avena crujiente", "tipo": "desayuno", "dietas": ["proteica", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "6 min", "kcal": 310, "p": 26, "c": 40, "g": 4, "ing": ["yogur", "manzana", "avena"], "pasos": "Cocina manzana troceada 3 min al microondas con canela y mezcla con Skyr y avena."}, {"id": "r8", "n": "Sándwich integral de atún, huevo cocido y tomate", "tipo": "desayuno", "dietas": ["proteica", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "6 min", "kcal": 390, "p": 34, "c": 36, "g": 10, "ing": ["pan", "atun", "huevo", "tomate"], "pasos": "Mezcla atún al natural con huevo cocido picado y monta en pan integral con tomate."}, {"id": "r9", "n": "Tortilla francesa de champiñones y pechuga de pavo", "tipo": "desayuno", "dietas": ["proteica", "keto", "baja_grasa"], "obj": ["definicion"], "t": "8 min", "kcal": 290, "p": 31, "c": 4, "g": 15, "ing": ["huevo", "champi", "pavo"], "pasos": "Saltea champiñones laminados con pavo en dados y cuaja con 2 huevos y 2 claras."}, {"id": "r10", "n": "Batido verde proteico de kéfir, espinacas y kiwi", "tipo": "desayuno", "dietas": ["proteica", "equilibrada"], "obj": ["definicion", "mantenimiento"], "t": "4 min", "kcal": 280, "p": 22, "c": 30, "g": 6, "ing": ["kefir", "espinaca", "kiwi", "platano"], "pasos": "Tritura kéfir, espinacas frescas, 1 kiwi, medio plátano y hielo hasta textura cremosa."}, {"id": "r11", "n": "Tostadas de requesón, salmón ahumado y eneldo", "tipo": "desayuno", "dietas": ["proteica", "equilibrada"], "obj": ["definicion", "mantenimiento"], "t": "5 min", "kcal": 370, "p": 29, "c": 30, "g": 14, "ing": ["pan", "queso", "salmon"], "pasos": "Unta requesón sobre pan integral tostado, coloca salmón ahumado y pimienta negra."}, {"id": "r12", "n": "Overnight oats de cacao puro y yogur griego", "tipo": "desayuno", "dietas": ["equilibrada", "proteica"], "obj": ["volumen", "mantenimiento"], "t": "5 min", "kcal": 440, "p": 26, "c": 54, "g": 12, "ing": ["avena", "yogur", "leche"], "pasos": "Mezcla avena, leche, yogur y cacao puro la noche anterior y deja reposar en nevera."}, {"id": "r13", "n": "Huevos a la plancha sobre cama de calabacín y aguacate", "tipo": "desayuno", "dietas": ["keto", "proteica"], "obj": ["definicion"], "t": "10 min", "kcal": 360, "p": 22, "c": 8, "g": 26, "ing": ["huevo", "calabacin", "aguacate"], "pasos": "Dora rodajas de calabacín a la plancha, sirve 2 huevos encima y acompaña con aguacate."}, {"id": "r14", "n": "Bocatita integral de lomo embuchado y queso fresco", "tipo": "desayuno", "dietas": ["proteica", "baja_grasa"], "obj": ["mantenimiento", "volumen"], "t": "4 min", "kcal": 385, "p": 33, "c": 39, "g": 9, "ing": ["pan", "lomo", "queso"], "pasos": "Abre panecillo integral, añade lonchas de lomo embuchado y queso fresco ligero."}, {"id": "r15", "n": "Crepe proteica de avena rellena de fresas y queso batido", "tipo": "desayuno", "dietas": ["proteica", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "10 min", "kcal": 330, "p": 28, "c": 38, "g": 6, "ing": ["avena", "huevo", "fresa", "queso"], "pasos": "Haz una crepe fina con claras y harina de avena; rellena con queso batido y fresas."}, {"id": "r16", "n": "Tostada francesa fit con leche desnatada y canela", "tipo": "desayuno", "dietas": ["equilibrada", "baja_grasa"], "obj": ["mantenimiento", "volumen"], "t": "9 min", "kcal": 370, "p": 24, "c": 48, "g": 8, "ing": ["pan", "huevo", "leche"], "pasos": "Empapa pan integral en huevo batido con leche y canela y dora en sartén antiadherente."}, {"id": "r17", "n": "Bowl de kéfir, plátano, avena y semillas de chía", "tipo": "desayuno", "dietas": ["equilibrada"], "obj": ["volumen", "mantenimiento"], "t": "4 min", "kcal": 410, "p": 20, "c": 58, "g": 10, "ing": ["kefir", "platano", "avena"], "pasos": "Combina kéfir frío con copos de avena, plátano en rodajas y una cucharada de chía."}, {"id": "r18", "n": "Huevos revueltos con tomate cherry y mozzarella light", "tipo": "desayuno", "dietas": ["keto", "proteica"], "obj": ["definicion", "mantenimiento"], "t": "7 min", "kcal": 340, "p": 28, "c": 7, "g": 22, "ing": ["huevo", "tomate", "mozzarella"], "pasos": "Saltea cherries partidos, añade huevos batidos y funde perlas de mozzarella light."}, {"id": "r19", "n": "Mugcake exprés de avena, clara y manzana", "tipo": "desayuno", "dietas": ["proteica", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "4 min", "kcal": 320, "p": 25, "c": 42, "g": 5, "ing": ["avena", "huevo", "manzana", "yogur"], "pasos": "Mezcla en taza avena, claras, manzana rallada y levadura; 2 min 30s al microondas."}, {"id": "r20", "n": "Tostada doble de pollo desmenuzado y crema de aguacate", "tipo": "desayuno", "dietas": ["proteica", "equilibrada"], "obj": ["volumen", "mantenimiento"], "t": "7 min", "kcal": 460, "p": 36, "c": 40, "g": 16, "ing": ["pan", "pollo", "aguacate"], "pasos": "Unta aguacate en dos rebanadas integrales y corona con pechuga de pollo desmenuzada."}, {"id": "r21", "n": "Arroz con pollo al curry ligero y brócoli", "tipo": "comida", "dietas": ["proteica", "equilibrada", "baja_grasa"], "obj": ["volumen", "mantenimiento"], "t": "20 min", "kcal": 560, "p": 46, "c": 64, "g": 11, "ing": ["pollo", "arroz", "brocoli", "yogur"], "pasos": "Saltea dados de pollo con curry y yogur natural, acompaña con arroz basmati y brócoli al vapor."}, {"id": "r22", "n": "Salmón al horno con patata panadera y espárragos", "tipo": "comida", "dietas": ["proteica", "equilibrada"], "obj": ["mantenimiento", "volumen"], "t": "25 min", "kcal": 590, "p": 40, "c": 42, "g": 28, "ing": ["salmon", "patata", "limon"], "pasos": "Hornea láminas de patata 15 min a 200°C, añade lomo de salmón con limón y hornea 10 min más."}, {"id": "r23", "n": "Ensalada tibia de lentejas, atún, huevo y pimiento", "tipo": "comida", "dietas": ["proteica", "equilibrada", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "10 min", "kcal": 480, "p": 38, "c": 46, "g": 14, "ing": ["lenteja", "atun", "huevo", "pimiento", "tomate"], "pasos": "Escurre lentejas cocidas y mezcla con atún, huevo duro, pimiento picado y vinagreta suave."}, {"id": "r24", "n": "Pasta integral a la boloñesa de pavo picado", "tipo": "comida", "dietas": ["proteica", "equilibrada"], "obj": ["volumen", "mantenimiento"], "t": "22 min", "kcal": 580, "p": 44, "c": 68, "g": 13, "ing": ["pasta", "pavo", "tomate", "cebolla"], "pasos": "Sofríe cebolla y carne picada de pavo, añade tomate triturado 10 min y mezcla con pasta integral."}, {"id": "r25", "n": "Pechuga de pollo a la plancha con boniato asado y ensalada", "tipo": "comida", "dietas": ["proteica", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "20 min", "kcal": 490, "p": 48, "c": 46, "g": 10, "ing": ["pollo", "patata", "lechuga", "tomate"], "pasos": "Asa bastones de boniato o patata con pimentón y sirve con pechuga a la plancha y ensalada."}, {"id": "r26", "n": "Merluza en salsa verde con guisantes y patata cocida", "tipo": "comida", "dietas": ["proteica", "baja_grasa", "equilibrada"], "obj": ["definicion", "mantenimiento"], "t": "20 min", "kcal": 430, "p": 38, "c": 40, "g": 11, "ing": ["merluza", "patata", "cebolla"], "pasos": "Rehoga ajo y cebolla, añade caldo, patata en rodajas y lomos de merluza 8 min con perejil."}, {"id": "r27", "n": "Bowl de quinoa, ternera a tiras, aguacate y tomate", "tipo": "comida", "dietas": ["proteica", "equilibrada"], "obj": ["volumen", "mantenimiento"], "t": "18 min", "kcal": 610, "p": 42, "c": 52, "g": 24, "ing": ["quinoa", "ternera", "aguacate", "tomate"], "pasos": "Cuece quinoa 14 min y sirve con tiras de ternera salteadas a fuego fuerte, tomate y aguacate."}, {"id": "r28", "n": "Garbanzos salteados con espinacas, bacalao y pimentón", "tipo": "comida", "dietas": ["proteica", "equilibrada", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "15 min", "kcal": 470, "p": 36, "c": 48, "g": 12, "ing": ["garbanzo", "espinaca", "bacalao"], "pasos": "Saltea ajo con pimentón, añade bacalao desmigado, espinacas frescas y garbanzos cocidos."}, {"id": "r29", "n": "Solomillo de cerdo a la pimienta con puré de patata", "tipo": "comida", "dietas": ["proteica", "equilibrada"], "obj": ["volumen", "mantenimiento"], "t": "22 min", "kcal": 540, "p": 44, "c": 48, "g": 17, "ing": ["cerdo", "patata", "leche"], "pasos": "Sella medallones de solomillo con pimienta y sirve con puré casero de patata y leche."}, {"id": "r30", "n": "Wok de pollo, verduras crujientes y arroz integral", "tipo": "comida", "dietas": ["proteica", "equilibrada", "baja_grasa"], "obj": ["mantenimiento", "volumen"], "t": "18 min", "kcal": 530, "p": 42, "c": 60, "g": 12, "ing": ["pollo", "pimiento", "zanahoria", "calabacin", "arroz"], "pasos": "Saltea tiras de pollo y verduras a fuego vivo con salsa de soja baja en sal; mezcla con arroz."}, {"id": "r31", "n": "Dorada a la espalda con calabacín y cebolla asada", "tipo": "comida", "dietas": ["proteica", "keto", "baja_grasa"], "obj": ["definicion"], "t": "22 min", "kcal": 390, "p": 40, "c": 10, "g": 20, "ing": ["dorada", "calabacin", "cebolla", "limon"], "pasos": "Hornea la dorada abierta 16 min a 195°C sobre cama de cebolla y calabacín con limón."}, {"id": "r32", "n": "Hamburguesa casera de ternera magra con patatas airfryer", "tipo": "comida", "dietas": ["proteica", "equilibrada"], "obj": ["volumen", "mantenimiento"], "t": "20 min", "kcal": 570, "p": 42, "c": 50, "g": 21, "ing": ["ternera", "patata", "tomate", "lechuga"], "pasos": "Cocina burger 100% ternera a la plancha y acompaña con patatas gajo en freidora de aire."}, {"id": "r33", "n": "Espaguetis con gambas al ajillo y tomates cherry", "tipo": "comida", "dietas": ["proteica", "equilibrada", "baja_grasa"], "obj": ["volumen", "mantenimiento"], "t": "16 min", "kcal": 540, "p": 36, "c": 68, "g": 12, "ing": ["pasta", "gamba", "tomate"], "pasos": "Saltea gambas peladas con ajo y cherries, incorpora espaguetis al dente con agua de cocción."}, {"id": "r34", "n": "Pavo guisado con champiñones, zanahoria y arroz blanco", "tipo": "comida", "dietas": ["proteica", "baja_grasa"], "obj": ["volumen", "mantenimiento"], "t": "25 min", "kcal": 520, "p": 45, "c": 58, "g": 10, "ing": ["pavo", "champi", "zanahoria", "arroz"], "pasos": "Dora tacos de pavo, guisa 15 min con zanahoria y champiñones; sirve con arroz blanco."}, {"id": "r35", "n": "Ensalada César fit de pollo a la plancha y yogur", "tipo": "comida", "dietas": ["proteica", "equilibrada"], "obj": ["definicion", "mantenimiento"], "t": "12 min", "kcal": 440, "p": 42, "c": 24, "g": 18, "ing": ["pollo", "lechuga", "yogur", "queso", "pan"], "pasos": "Prepara salsa con yogur, limón y queso rallado; mezcla con lechuga, pollo y picatostes."}, {"id": "r36", "n": "Lomo de cerdo adobado con pimientos asados y arroz", "tipo": "comida", "dietas": ["proteica", "equilibrada"], "obj": ["volumen", "mantenimiento"], "t": "18 min", "kcal": 550, "p": 42, "c": 56, "g": 16, "ing": ["lomo", "pimiento", "arroz"], "pasos": "Haz filetes de lomo a la plancha y acompaña con tiras de pimiento asado y arroz cocido."}, {"id": "r37", "n": "Poke bowl de salmón, arroz, pepino y aguacate", "tipo": "comida", "dietas": ["equilibrada", "proteica"], "obj": ["mantenimiento", "volumen"], "t": "15 min", "kcal": 600, "p": 36, "c": 60, "g": 23, "ing": ["salmon", "arroz", "pepino", "aguacate"], "pasos": "Monta base de arroz frío con dados de salmón, pepino, aguacate y sésamo con soja."}, {"id": "r38", "n": "Alubias blancas con mejillones al vapor y pimiento verde", "tipo": "comida", "dietas": ["proteica", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "12 min", "kcal": 440, "p": 34, "c": 52, "g": 8, "ing": ["alubia", "mejill", "pimiento", "cebolla"], "pasos": "Mezcla alubias cocidas con mejillones al natural, pimiento y cebolla picada y chorrito de AOVE."}, {"id": "r39", "n": "Berenjenas rellenas de pollo picado y mozzarella gratinada", "tipo": "comida", "dietas": ["proteica", "keto"], "obj": ["definicion", "mantenimiento"], "t": "30 min", "kcal": 450, "p": 40, "c": 16, "g": 24, "ing": ["berenjena", "pollo", "tomate", "mozzarella"], "pasos": "Asa medias berenjenas, rellena con pollo salteado y tomate, gratina 5 min con mozzarella."}, {"id": "r40", "n": "Filete de ternera a la plancha con brócoli y patata cocida", "tipo": "comida", "dietas": ["proteica", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "15 min", "kcal": 490, "p": 44, "c": 40, "g": 15, "ing": ["ternera", "brocoli", "patata"], "pasos": "Marca el filete vuelta y vuelta; sirve con brócoli y patata cocida con pimentón."}, {"id": "r41", "n": "Cuscús mediterráneo con pollo especiado y calabacín", "tipo": "comida", "dietas": ["equilibrada", "proteica"], "obj": ["volumen", "mantenimiento"], "t": "15 min", "kcal": 540, "p": 40, "c": 64, "g": 12, "ing": ["cuscus", "pollo", "calabacin", "tomate"], "pasos": "Hidrata cuscús 5 min en caldo caliente y mezcla con pollo especiado y calabacín salteado."}, {"id": "r42", "n": "Bacalao con tomate casero y pimiento rojo", "tipo": "comida", "dietas": ["proteica", "baja_grasa", "keto"], "obj": ["definicion"], "t": "20 min", "kcal": 380, "p": 38, "c": 14, "g": 16, "ing": ["bacalao", "tomate", "pimiento", "cebolla"], "pasos": "Cocina lomos de bacalao 10 min en sofrito de tomate natural, cebolla y pimiento."}, {"id": "r43", "n": "Macarrones integrales con atún, tomate y aceitunas", "tipo": "comida", "dietas": ["equilibrada", "proteica"], "obj": ["volumen", "mantenimiento"], "t": "15 min", "kcal": 550, "p": 36, "c": 70, "g": 12, "ing": ["pasta", "atun", "tomate"], "pasos": "Cuece macarrones integrales y mezcla con atún al natural y salsa de tomate casera."}, {"id": "r44", "n": "Fajitas de pollo, pimientos tricolor y cebolla", "tipo": "comida", "dietas": ["proteica", "equilibrada"], "obj": ["mantenimiento", "volumen"], "t": "16 min", "kcal": 510, "p": 42, "c": 48, "g": 15, "ing": ["pollo", "pimiento", "cebolla", "pan"], "pasos": "Saltea tiras de pollo con pimientos y comino; sirve en tortillas integrales."}, {"id": "r45", "n": "Lubina al papillote con zanahoria, calabacín y patata", "tipo": "comida", "dietas": ["proteica", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "22 min", "kcal": 410, "p": 38, "c": 32, "g": 13, "ing": ["lubina", "zanahoria", "calabacin", "patata"], "pasos": "Envuelve la lubina con verduras en juliana en papel de horno y hornea 18 min a 190°C."}, {"id": "r46", "n": "Arroz tres delicias fit con tortilla, pavo y guisantes", "tipo": "comida", "dietas": ["proteica", "baja_grasa"], "obj": ["volumen", "mantenimiento"], "t": "16 min", "kcal": 520, "p": 38, "c": 66, "g": 10, "ing": ["arroz", "huevo", "pavo", "zanahoria"], "pasos": "Saltea arroz cocido con tortilla picada, tacos de pavo, zanahoria y chorrito de soja."}, {"id": "r47", "n": "Calabacines rellenos de atún, huevo y tomate gratinado", "tipo": "comida", "dietas": ["proteica", "keto"], "obj": ["definicion"], "t": "25 min", "kcal": 390, "p": 36, "c": 12, "g": 20, "ing": ["calabacin", "atun", "huevo", "tomate", "queso"], "pasos": "Vacía calabacines asados, rellena con atún, huevo duro y tomate; gratina con queso."}, {"id": "r48", "n": "Pollo al limón con patatas baby y judías verdes", "tipo": "comida", "dietas": ["proteica", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "22 min", "kcal": 480, "p": 44, "c": 46, "g": 11, "ing": ["pollo", "limon", "patata"], "pasos": "Dora contramuslos desgrasados con zumo de limón y ajo; sirve con patatas baby."}, {"id": "r49", "n": "Gnocchi salteados con pollo, espinacas y ricotta", "tipo": "comida", "dietas": ["equilibrada", "proteica"], "obj": ["volumen"], "t": "15 min", "kcal": 620, "p": 40, "c": 74, "g": 16, "ing": ["gnocchi", "pollo", "espinaca", "queso"], "pasos": "Saltea gnocchi 5 min con pollo troceado, espinacas frescas y una cucharada de ricotta."}, {"id": "r50", "n": "Salteado de calamares con cebolla, pimiento y arroz", "tipo": "comida", "dietas": ["proteica", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "18 min", "kcal": 470, "p": 36, "c": 58, "g": 9, "ing": ["calamar", "cebolla", "pimiento", "arroz"], "pasos": "Saltea anillas de calamar con ajo y pimiento a fuego alto y acompaña con arroz blanco."}, {"id": "r51", "n": "Estofado rápido de ternera con patata y zanahoria", "tipo": "comida", "dietas": ["proteica", "equilibrada"], "obj": ["volumen", "mantenimiento"], "t": "35 min", "kcal": 540, "p": 42, "c": 50, "g": 18, "ing": ["ternera", "patata", "zanahoria", "cebolla"], "pasos": "Sella ternera magra, añade cebolla, zanahoria, patata y caldo; guisa 25 min a fuego medio."}, {"id": "r52", "n": "Ensalada proteica de garbanzos, pollo asado y aguacate", "tipo": "comida", "dietas": ["proteica", "equilibrada"], "obj": ["mantenimiento", "volumen"], "t": "10 min", "kcal": 530, "p": 40, "c": 44, "g": 20, "ing": ["garbanzo", "pollo", "aguacate", "tomate"], "pasos": "Mezcla garbanzos cocidos con pechuga asada en tiras, aguacate, tomate y limón."}, {"id": "r53", "n": "Tofu crujiente al sésamo con brócoli y arroz basmati", "tipo": "comida", "dietas": ["equilibrada", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "18 min", "kcal": 490, "p": 28, "c": 62, "g": 14, "ing": ["tofu", "brocoli", "arroz"], "pasos": "Dora cubos de tofu marinados en soja hasta crujientes; sirve con brócoli y arroz."}, {"id": "r54", "n": "Lentejas estofadas ligeras con verduras y huevo duro", "tipo": "comida", "dietas": ["equilibrada", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "25 min", "kcal": 460, "p": 30, "c": 60, "g": 10, "ing": ["lenteja", "zanahoria", "pimiento", "huevo"], "pasos": "Cuece lentejas con zanahoria, pimiento y laurel; corona con un huevo duro picado."}, {"id": "r55", "n": "Pulpo a la gallega sobre cachelos de patata cocida", "tipo": "comida", "dietas": ["proteica", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "15 min", "kcal": 420, "p": 34, "c": 44, "g": 11, "ing": ["pulpo", "patata"], "pasos": "Calienta pulpo cocido en rodajas sobre patata cocida con pimentón de la Vera y AOVE."}, {"id": "r56", "n": "Tortilla de 2 huevos, claras, calabacín y cebolla", "tipo": "cena", "dietas": ["proteica", "keto", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "12 min", "kcal": 310, "p": 28, "c": 9, "g": 17, "ing": ["huevo", "calabacin", "cebolla"], "pasos": "Pocha calabacín y cebolla en sartén con una cucharadita de aceite y cuaja la tortilla."}, {"id": "r57", "n": "Merluza a la plancha con brócoli al ajo arriero", "tipo": "cena", "dietas": ["proteica", "keto", "baja_grasa"], "obj": ["definicion"], "t": "14 min", "kcal": 320, "p": 36, "c": 8, "g": 15, "ing": ["merluza", "brocoli"], "pasos": "Cocina merluza a la plancha 3 min por lado; saltea brócoli cocido con ajo y pimentón."}, {"id": "r58", "n": "Crema de calabaza con topping de huevo duro y jamón", "tipo": "cena", "dietas": ["equilibrada", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "20 min", "kcal": 340, "p": 24, "c": 32, "g": 12, "ing": ["calabaza", "huevo", "jamon", "cebolla"], "pasos": "Cuece calabaza y cebolla, tritura hasta crema suave y sirve con huevo picado y jamón."}, {"id": "r59", "n": "Pechuga de pavo a las finas hierbas con ensalada verde", "tipo": "cena", "dietas": ["proteica", "keto", "baja_grasa"], "obj": ["definicion"], "t": "10 min", "kcal": 310, "p": 40, "c": 7, "g": 12, "ing": ["pavo", "lechuga", "pepino", "tomate"], "pasos": "Haz filetes de pavo con orégano y romero; acompaña con ensalada crujiente de pepino."}, {"id": "r60", "n": "Salmón a la plancha con espinacas salteadas y limón", "tipo": "cena", "dietas": ["proteica", "keto"], "obj": ["definicion", "mantenimiento"], "t": "12 min", "kcal": 440, "p": 36, "c": 5, "g": 30, "ing": ["salmon", "espinaca", "limon"], "pasos": "Dora el salmón empezando por la piel y sirve sobre cama de espinacas salteadas con ajo."}, {"id": "r61", "n": "Revuelto de gambas, champiñones y espárragos", "tipo": "cena", "dietas": ["proteica", "keto", "baja_grasa"], "obj": ["definicion"], "t": "10 min", "kcal": 310, "p": 34, "c": 7, "g": 16, "ing": ["huevo", "gamba", "champi"], "pasos": "Saltea champiñones y gambas 3 min, añade huevos batidos y retira jugoso."}, {"id": "r62", "n": "Ensalada caprese proteica con pollo y mozzarella light", "tipo": "cena", "dietas": ["proteica", "keto"], "obj": ["definicion", "mantenimiento"], "t": "10 min", "kcal": 390, "p": 42, "c": 9, "g": 20, "ing": ["pollo", "tomate", "mozzarella"], "pasos": "Alterna rodajas de tomate y mozzarella light con tiras de pechuga a la plancha y albahaca."}, {"id": "r63", "n": "Sepia o calamar a la plancha con ajo, perejil y ensalada", "tipo": "cena", "dietas": ["proteica", "baja_grasa", "keto"], "obj": ["definicion"], "t": "12 min", "kcal": 290, "p": 36, "c": 6, "g": 12, "ing": ["calamar", "lechuga", "limon"], "pasos": "Marca el calamar en plancha muy caliente con picada de ajo y perejil; sirve con ensalada."}, {"id": "r64", "n": "Sardinas o boquerones al horno con pimiento asado", "tipo": "cena", "dietas": ["proteica", "keto"], "obj": ["definicion", "mantenimiento"], "t": "15 min", "kcal": 380, "p": 32, "c": 7, "g": 24, "ing": ["sardina", "pimiento", "limon"], "pasos": "Hornea sardinas 10 min con limón y acompaña con ensalada de pimientos asados."}, {"id": "r65", "n": "Huevos rellenos de atún y yogur natural (sin mayonesa)", "tipo": "cena", "dietas": ["proteica", "keto", "baja_grasa"], "obj": ["definicion"], "t": "12 min", "kcal": 330, "p": 34, "c": 5, "g": 18, "ing": ["huevo", "atun", "yogur", "tomate"], "pasos": "Mezcla las yemas cocidas con atún, yogur natural y tomate frito ligero; rellena las claras."}, {"id": "r66", "n": "Pollo tandoori en airfryer con pepino y salsa de yogur", "tipo": "cena", "dietas": ["proteica", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "16 min", "kcal": 370, "p": 44, "c": 10, "g": 16, "ing": ["pollo", "yogur", "pepino"], "pasos": "Marina pollo con yogur y especias, cocina 14 min en airfryer a 190°C y sirve con pepino."}, {"id": "r67", "n": "Crema de calabacín y quesito light con tacos de pavo", "tipo": "cena", "dietas": ["proteica", "baja_grasa"], "obj": ["definicion"], "t": "18 min", "kcal": 310, "p": 30, "c": 16, "g": 12, "ing": ["calabacin", "queso", "pavo", "cebolla"], "pasos": "Cuece calabacín y cebolla 12 min, tritura con quesito ligero y añade dados de pavo dorado."}, {"id": "r68", "n": "Bacalao a la plancha sobre pisto de verduras", "tipo": "cena", "dietas": ["proteica", "baja_grasa", "keto"], "obj": ["definicion"], "t": "18 min", "kcal": 340, "p": 36, "c": 14, "g": 14, "ing": ["bacalao", "pimiento", "calabacin", "tomate"], "pasos": "Cocina el bacalao a la plancha y sirve sobre pisto casero de calabacín, pimiento y tomate."}, {"id": "r69", "n": "Wrap integral ligero de atún, aguacate y lechuga", "tipo": "cena", "dietas": ["proteica", "equilibrada"], "obj": ["definicion", "mantenimiento"], "t": "6 min", "kcal": 390, "p": 30, "c": 32, "g": 16, "ing": ["pan", "atun", "aguacate", "lechuga"], "pasos": "Extiende aguacate en tortilla integral, añade atún escurrido, lechuga y enrolla firme."}, {"id": "r70", "n": "Champiñones rellenos de jamón serrano y queso gratinado", "tipo": "cena", "dietas": ["keto", "proteica"], "obj": ["definicion"], "t": "18 min", "kcal": 320, "p": 26, "c": 8, "g": 20, "ing": ["champi", "jamon", "queso"], "pasos": "Quita los pies a champiñones grandes, rellena con jamón picado y queso; hornea 12 min."}, {"id": "r71", "n": "Solomillo de pavo al horno con berenjena asada", "tipo": "cena", "dietas": ["proteica", "baja_grasa", "keto"], "obj": ["definicion"], "t": "22 min", "kcal": 340, "p": 42, "c": 10, "g": 13, "ing": ["pavo", "berenjena"], "pasos": "Hornea solomillo de pavo con especias junto a láminas de berenjena durante 18 min."}, {"id": "r72", "n": "Ensalada completa de aguacate, langostinos y mango/naranja", "tipo": "cena", "dietas": ["proteica", "equilibrada"], "obj": ["definicion", "mantenimiento"], "t": "10 min", "kcal": 370, "p": 28, "c": 22, "g": 19, "ing": ["langost", "aguacate", "naranja", "lechuga"], "pasos": "Combina brotes verdes con langostinos cocidos, aguacate y gajos de naranja."}, {"id": "r73", "n": "Hamburguesa de pollo y espinacas al plato con tomate", "tipo": "cena", "dietas": ["proteica", "baja_grasa", "keto"], "obj": ["definicion"], "t": "12 min", "kcal": 330, "p": 40, "c": 7, "g": 15, "ing": ["pollo", "espinaca", "tomate"], "pasos": "Cocina burgers de pollo y espinacas a la plancha y sirve con tomate aliñado con orégano."}, {"id": "r74", "n": "Tortilla de atún al natural con ensalada de pepino", "tipo": "cena", "dietas": ["proteica", "keto", "baja_grasa"], "obj": ["definicion"], "t": "8 min", "kcal": 330, "p": 38, "c": 5, "g": 17, "ing": ["huevo", "atun", "pepino"], "pasos": "Bate 2 huevos + 2 claras con 1 lata de atún escurrida, cuaja en sartén y sirve con pepino."}, {"id": "r75", "n": "Mejillones al vapor con picadillo de tomate y pimiento", "tipo": "cena", "dietas": ["proteica", "baja_grasa", "keto"], "obj": ["definicion"], "t": "12 min", "kcal": 280, "p": 32, "c": 10, "g": 10, "ing": ["mejill", "tomate", "pimiento", "cebolla"], "pasos": "Abre mejillones al vapor con laurel y cubre con vinagreta picada de tomate, cebolla y pimiento."}, {"id": "r76", "n": "Lubina a la plancha con espárragos y tomates cherry", "tipo": "cena", "dietas": ["proteica", "keto", "baja_grasa"], "obj": ["definicion"], "t": "14 min", "kcal": 330, "p": 35, "c": 7, "g": 17, "ing": ["lubina", "tomate", "limon"], "pasos": "Dora filetes de lubina con limón y saltea tomates cherry enteros en la misma sartén."}, {"id": "r77", "n": "Quesadilla integral de pollo desmechado y mozzarella", "tipo": "cena", "dietas": ["proteica", "equilibrada"], "obj": ["mantenimiento", "volumen"], "t": "10 min", "kcal": 450, "p": 38, "c": 36, "g": 16, "ing": ["pan", "pollo", "mozzarella", "pimiento"], "pasos": "Rellena tortilla integral con pollo, pimiento y mozzarella; dora 2 min por lado en sartén."}, {"id": "r78", "n": "Salteado de tofu, champiñones, calabacín y salsa soja", "tipo": "cena", "dietas": ["equilibrada", "baja_grasa"], "obj": ["definicion"], "t": "14 min", "kcal": 310, "p": 24, "c": 18, "g": 15, "ing": ["tofu", "champi", "calabacin"], "pasos": "Saltea dados de tofu con champiñones y calabacín a fuego alto con jengibre y soja."}, {"id": "r79", "n": "Filete de lomo fresco con pimientos verdes y cebolla", "tipo": "cena", "dietas": ["proteica", "keto"], "obj": ["definicion", "mantenimiento"], "t": "12 min", "kcal": 370, "p": 38, "c": 9, "g": 20, "ing": ["lomo", "pimiento", "cebolla"], "pasos": "Asa pimientos y cebolla en sartén y marca filetes de lomo fresco con ajo en polvo."}, {"id": "r80", "n": "Ensalada templada de queso fresco a la plancha y salmón", "tipo": "cena", "dietas": ["proteica", "keto"], "obj": ["definicion", "mantenimiento"], "t": "10 min", "kcal": 410, "p": 34, "c": 8, "g": 26, "ing": ["queso", "salmon", "lechuga", "tomate"], "pasos": "Dora medallones de queso fresco en sartén antiadherente y sirve con salmón y brotes."}, {"id": "r81", "n": "Huevos al plato sobre pisto casero con jamón", "tipo": "cena", "dietas": ["proteica", "keto"], "obj": ["definicion", "mantenimiento"], "t": "15 min", "kcal": 360, "p": 28, "c": 14, "g": 21, "ing": ["huevo", "tomate", "pimiento", "jamon"], "pasos": "Calienta pisto en sartén, casca 2 huevos encima, tapa 4 min y corona con virutas de jamón."}, {"id": "r82", "n": "Dorada al microondas (lékué) con limón y brócoli", "tipo": "cena", "dietas": ["proteica", "baja_grasa", "keto"], "obj": ["definicion"], "t": "9 min", "kcal": 310, "p": 36, "c": 7, "g": 14, "ing": ["dorada", "limon", "brocoli"], "pasos": "Coloca lomos de dorada y ramilletes de brócoli con limón y cocina 6 min a máxima potencia."}, {"id": "r83", "n": "Pinchos morunos de pollo con ensalada de tomate y cebolla", "tipo": "cena", "dietas": ["proteica", "keto", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "14 min", "kcal": 350, "p": 42, "c": 8, "g": 16, "ing": ["pollo", "tomate", "cebolla"], "pasos": "Cocina brochetas de pollo adobado a la plancha o airfryer y sirve con tomate aliñado."}, {"id": "r84", "n": "Crema de brócoli y queso cottage con semillas", "tipo": "cena", "dietas": ["proteica", "keto", "baja_grasa"], "obj": ["definicion"], "t": "15 min", "kcal": 290, "p": 26, "c": 14, "g": 13, "ing": ["brocoli", "queso", "cebolla"], "pasos": "Cuece brócoli y cebolla 10 min, tritura con queso cottage y sirve con pimienta."}, {"id": "r85", "n": "Carpaccio rápido de ternera o cecina con rúcula y parmesano", "tipo": "cena", "dietas": ["proteica", "keto", "baja_grasa"], "obj": ["definicion"], "t": "5 min", "kcal": 320, "p": 36, "c": 4, "g": 17, "ing": ["ternera", "queso", "lechuga", "limon"], "pasos": "Dispón lonchas muy finas con rúcula, lascas de queso curado, limón y unas gotas de AOVE."}, {"id": "r86", "n": "Yogur proteico con plátano y canela", "tipo": "snack", "dietas": ["proteica", "baja_grasa"], "obj": ["mantenimiento", "volumen"], "t": "2 min", "kcal": 210, "p": 20, "c": 28, "g": 2, "ing": ["yogur", "platano"], "pasos": "Trocea un plátano sobre un yogur alto en proteínas y espolvorea canela."}, {"id": "r87", "n": "Tortitas de arroz con pechuga de pavo y queso fresco", "tipo": "snack", "dietas": ["proteica", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "3 min", "kcal": 200, "p": 20, "c": 22, "g": 3, "ing": ["tortita", "pavo", "queso"], "pasos": "Monta 2 tortitas de arroz con lonchas de pavo y queso fresco batido o en loncha."}, {"id": "r88", "n": "Requesón con fresas frescas y almendras", "tipo": "snack", "dietas": ["proteica", "keto"], "obj": ["definicion", "mantenimiento"], "t": "3 min", "kcal": 230, "p": 20, "c": 12, "g": 11, "ing": ["queso", "fresa"], "pasos": "Combina 150g de requesón con fresas lavadas y un puñadito de almendras naturales."}, {"id": "r89", "n": "Rollitos de jamón cocido extra con queso light", "tipo": "snack", "dietas": ["proteica", "keto", "baja_grasa"], "obj": ["definicion"], "t": "2 min", "kcal": 180, "p": 22, "c": 2, "g": 9, "ing": ["jamon", "queso"], "pasos": "Enrolla lonchas de jamón cocido extra (>90% carne) rellenas de queso fresco ligero."}, {"id": "r90", "n": "Batido post-entreno de leche, avena, plátano y cacao", "tipo": "snack", "dietas": ["equilibrada", "proteica"], "obj": ["volumen"], "t": "3 min", "kcal": 380, "p": 20, "c": 58, "g": 7, "ing": ["leche", "avena", "platano"], "pasos": "Tritura 250ml de leche, 40g de avena, 1 plátano maduro y 1 cdta de cacao puro."}, {"id": "r91", "n": "Manzana en gajos con crema de queso batido y canela", "tipo": "snack", "dietas": ["baja_grasa", "equilibrada"], "obj": ["definicion", "mantenimiento"], "t": "3 min", "kcal": 190, "p": 15, "c": 28, "g": 2, "ing": ["manzana", "queso"], "pasos": "Usa queso fresco batido con canela como dip para mojar gajos de manzana crujiente."}, {"id": "r92", "n": "Huevo duro con pimentón y tomate cherry", "tipo": "snack", "dietas": ["keto", "proteica"], "obj": ["definicion"], "t": "2 min", "kcal": 175, "p": 14, "c": 4, "g": 11, "ing": ["huevo", "tomate"], "pasos": "Parte 2 huevos cocidos por la mitad, añade sal y pimentón y acompaña con cherries."}, {"id": "r93", "n": "Kéfir bebible con kiwi y uvas", "tipo": "snack", "dietas": ["equilibrada", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "2 min", "kcal": 200, "p": 12, "c": 28, "g": 4, "ing": ["kefir", "kiwi", "uva"], "pasos": "Sirve un vaso de kéfir frío acompañado de 1 kiwi y un puñado de uvas."}, {"id": "r94", "n": "Tostada exprés de atún natural y pimiento asado", "tipo": "snack", "dietas": ["proteica", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "3 min", "kcal": 220, "p": 22, "c": 20, "g": 5, "ing": ["pan", "atun", "pimiento"], "pasos": "Coloca media lata de atún al natural y tiras de pimiento asado sobre pan tostado."}, {"id": "r95", "n": "Queso cottage con pepino en bastones y pimienta", "tipo": "snack", "dietas": ["proteica", "keto", "baja_grasa"], "obj": ["definicion"], "t": "3 min", "kcal": 185, "p": 21, "c": 7, "g": 8, "ing": ["queso", "pepino"], "pasos": "Sirve 150g de queso cottage con pimienta negra y bastones de pepino fresco."}, {"id": "r96", "n": "Bocaditos de lomo embuchado y mandarina", "tipo": "snack", "dietas": ["proteica", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "2 min", "kcal": 195, "p": 21, "c": 15, "g": 5, "ing": ["lomo", "mandarina"], "pasos": "Combina 50g de lomo embuchado con 2 mandarinas dulces como snack rápido."}, {"id": "r97", "n": "Yogur griego ligero con pera en dados y canela", "tipo": "snack", "dietas": ["equilibrada", "proteica"], "obj": ["mantenimiento", "volumen"], "t": "3 min", "kcal": 220, "p": 14, "c": 26, "g": 6, "ing": ["yogur", "pera"], "pasos": "Mezcla yogur griego ligero con pera troceada y un toque de canela."}, {"id": "r98", "n": "Mini sándwich post-entreno de pavo y plátano", "tipo": "snack", "dietas": ["equilibrada", "proteica"], "obj": ["volumen"], "t": "3 min", "kcal": 270, "p": 20, "c": 38, "g": 4, "ing": ["pan", "pavo", "platano"], "pasos": "Monta 2 rebanadas integrales con pechuga de pavo y acompaña con un plátano."}, {"id": "r99", "n": "Bolas energéticas de avena, yogur y cacao (sin horno)", "tipo": "snack", "dietas": ["equilibrada"], "obj": ["volumen", "mantenimiento"], "t": "5 min", "kcal": 250, "p": 12, "c": 36, "g": 6, "ing": ["avena", "yogur"], "pasos": "Mezcla avena fina, yogur espeso y cacao puro; forma 4 bolitas y refrigera 10 min."}, {"id": "r100", "n": "Skyr natural con naranja en gajos y ralladura", "tipo": "snack", "dietas": ["proteica", "baja_grasa"], "obj": ["definicion", "mantenimiento"], "t": "3 min", "kcal": 185, "p": 19, "c": 24, "g": 1, "ing": ["yogur", "naranja"], "pasos": "Sirve 150g de Skyr natural con gajos de naranja fresca y un toque de canela."}];
 
-    const RUTINAS = {
-      ppl_push: ["Press banca barra", "Press inclinado mancuernas", "Press militar", "Elevaciones laterales", "Extensiones tríceps polea"],
-      ppl_pull: ["Dominadas", "Remo con barra", "Jalón al pecho", "Face pull", "Curl bíceps barra"],
-      ppl_legs: ["Sentadilla libre", "Prensa de piernas", "Peso muerto rumano", "Curl femoral", "Elevación de gemelos"],
-      fullbody: ["Sentadilla libre", "Press banca barra", "Remo con barra", "Press militar", "Peso muerto rumano"]
-    };
+    const RUTINAS_POR_DEFECTO = [
+      {
+        id: 'dia-1',
+        nombre: 'Día 1 · Empuje',
+        ejercicios: [
+          { id: 101, nombre: 'Press banca barra', series: 4, reps: '8-10', peso: 60 },
+          { id: 102, nombre: 'Press inclinado mancuernas', series: 3, reps: '10-12', peso: 22 },
+          { id: 103, nombre: 'Elevaciones laterales', series: 4, reps: '12-15', peso: 10 },
+          { id: 104, nombre: 'Extensiones tríceps polea', series: 3, reps: '12', peso: 25 }
+        ]
+      },
+      {
+        id: 'dia-2',
+        nombre: 'Día 2 · Tirón',
+        ejercicios: [
+          { id: 201, nombre: 'Jalón al pecho', series: 4, reps: '10', peso: 55 },
+          { id: 202, nombre: 'Remo con barra', series: 4, reps: '8-10', peso: 50 },
+          { id: 203, nombre: 'Curl bíceps barra', series: 3, reps: '10-12', peso: 25 }
+        ]
+      },
+      {
+        id: 'dia-3',
+        nombre: 'Día 3 · Pierna',
+        ejercicios: [
+          { id: 301, nombre: 'Sentadilla libre', series: 4, reps: '8', peso: 70 },
+          { id: 302, nombre: 'Prensa de piernas', series: 3, reps: '10-12', peso: 120 },
+          { id: 303, nombre: 'Peso muerto rumano', series: 3, reps: '10', peso: 60 }
+        ]
+      }
+    ];
 
     // =========================================================================
     // ESTADO GLOBAL
@@ -525,6 +574,8 @@
     let cart = JSON.parse(localStorage.getItem('fitcart_cart_v4') || '[]');
     let gymLogs = JSON.parse(localStorage.getItem('fitcart_gym_v4') || '[]');
     let weeklyPlan = JSON.parse(localStorage.getItem('fitcart_plan_v4') || 'null');
+    let customRoutines = JSON.parse(localStorage.getItem('fitcart_rutinas_dias_v1') || 'null') || RUTINAS_POR_DEFECTO;
+    let activeRoutineDayId = customRoutines[0]?.id || 'dia-1';
 
     let filterSuper = 'ALL';
     let filterTag = 'ALL';
@@ -533,11 +584,18 @@
     let deferredInstallPrompt = null;
 
     // =========================================================================
-    // UTILIDADES
+    // UTILIDADES & FILTRO ALCOHOL/BEBIDAS
     // =========================================================================
     const $ = (id) => document.getElementById(id);
     const fmtEur = (n) => (Number(n || 0)).toFixed(2).replace('.', ',') + '€';
     const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+    const REGEX_ALCOHOL_BEBIDAS = /\b(cerveza|cervezas|vino|vinos|cava|champan|champagne|sidra|ginebra|ron|vodka|whisky|whiskey|licor|vermut|vermouth|tequila|brandy|conac|sangria|tinto de verano|estrella galicia|mahou|heineken|amstel|san miguel|cruzcampo|alhambra|rioja|ribera|verdejo|albarino|refresco|refrescos|coca.?cola|pepsi|fanta|sprite|aquarius|nestea|fuze tea|kas|tonica|schweppes|gaseosa|energetica|red bull|monster|zumo|zumos|nectar|horchata|agua mineral|agua con gas|font vella|bezoya|lanjaron|bebida isotonica|bebida energetica|0[,.]0)\b/i;
+
+    function esAlcoholOBebida(oferta) {
+      const texto = norm(`${oferta.producto || ''} ${oferta.unidad || ''}`);
+      return REGEX_ALCOHOL_BEBIDAS.test(texto);
+    }
 
     function showToast(msg) {
       const t = $('toast');
@@ -554,6 +612,10 @@
 
     function saveGym() {
       localStorage.setItem('fitcart_gym_v4', JSON.stringify(gymLogs));
+    }
+
+    function saveRoutines() {
+      localStorage.setItem('fitcart_rutinas_dias_v1', JSON.stringify(customRoutines));
     }
 
     // =========================================================================
@@ -606,7 +668,10 @@
         window.scrollTo({ top: 0, behavior: 'smooth' });
         if (view === 'cesta') renderCart();
         if (view === 'recetas') renderRecipes();
-        if (view === 'gym') renderGymLogs();
+        if (view === 'gym') {
+          renderRoutinesUI();
+          renderGymLogs();
+        }
       });
     });
 
@@ -617,8 +682,8 @@
       $('syncStatus').textContent = 'Sincronizando folletos...';
       try {
         const resp = await fetch(`./ofertas.json?v=${Date.now()}`, { cache: 'no-store' });
-if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-const data = await resp.json();
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
         ofertas = Array.isArray(data) ? data : (data.ofertas || []);
         const fechaAct = ofertas.find((o) => o.actualizado)?.actualizado || '';
         $('syncStatus').textContent = fechaAct
@@ -641,14 +706,27 @@ const data = await resp.json();
     function renderOffers() {
       const q = norm($('offerSearch').value);
       const sort = $('offerSort').value;
+      const hideDrinks = $('toggleHideDrinks')?.checked ?? true;
+
+      let drinksHiddenCount = 0;
 
       let list = ofertas.filter((o) => {
         const sup = o.super || o.supermercado || '';
         if (filterSuper !== 'ALL' && sup.toLowerCase() !== filterSuper.toLowerCase()) return false;
         if (filterTag !== 'ALL' && (o.tag || 'otro') !== filterTag) return false;
         if (q && !norm(`${o.producto} ${sup} ${o.folleto || ''}`).includes(q)) return false;
+        if (hideDrinks && esAlcoholOBebida(o)) {
+          drinksHiddenCount++;
+          return false;
+        }
         return true;
       });
+
+      if ($('hiddenDrinksCount')) {
+        $('hiddenDrinksCount').textContent = hideDrinks && drinksHiddenCount > 0
+          ? `${drinksHiddenCount} bebidas/alcohol ocultas`
+          : '';
+      }
 
       list.sort((a, b) => {
         if (sort === 'dto') return (b.descuentoPct || 0) - (a.descuentoPct || 0) || (b.ahorro || 0) - (a.ahorro || 0);
@@ -723,6 +801,7 @@ const data = await resp.json();
 
     $('offerSearch').addEventListener('input', renderOffers);
     $('offerSort').addEventListener('change', renderOffers);
+    $('toggleHideDrinks').addEventListener('change', renderOffers);
     $('superChips').addEventListener('click', (e) => {
       const btn = e.target.closest('.chip');
       if (!btn) return;
@@ -814,7 +893,6 @@ const data = await resp.json();
       if (!r) return;
       const matches = matchOfertasReceta(r);
       const mapMatch = Object.fromEntries(matches.map((m) => [m.ing, m.oferta]));
-      let added = 0;
       r.ing.forEach((ing) => {
         const of = mapMatch[ing];
         const id = of ? of.id : 'ing_' + norm(ing);
@@ -831,7 +909,6 @@ const data = await resp.json();
             qty: 1,
             done: false
           });
-          added++;
         }
       });
       saveCart();
@@ -994,7 +1071,7 @@ const data = await resp.json();
     });
 
     // =========================================================================
-    // GYM: TEMPORIZADOR, RUTINAS, 1RM Y CALCULADORA
+    // GYM: TEMPORIZADOR, RUTINAS POR DÍA, 1RM Y CALCULADORA
     // =========================================================================
     let timerSeconds = 90;
     let timerDefault = 90;
@@ -1038,17 +1115,172 @@ const data = await resp.json();
 
     window.resetTimer = () => window.setTimer(timerDefault);
 
-    window.loadRoutine = (key) => {
-      const exs = RUTINAS[key] || [];
-      $('routinePreview').innerHTML = exs.map((ex) =>
-        `<button class="chip" style="margin:3px;" onclick="pickExercise('${ex}')">+ ${ex}</button>`
-      ).join('');
+    // Rutinas por Día (Día 1, Día 2, Día 3...)
+    function getActiveRoutineDay() {
+      if (!customRoutines.length) {
+        customRoutines = [...RUTINAS_POR_DEFECTO];
+        saveRoutines();
+      }
+      let day = customRoutines.find((d) => d.id === activeRoutineDayId);
+      if (!day) {
+        day = customRoutines[0];
+        activeRoutineDayId = day.id;
+      }
+      return day;
+    }
+
+    window.selectRoutineDay = (dayId) => {
+      activeRoutineDayId = dayId;
+      renderRoutinesUI();
     };
 
-    window.pickExercise = (name) => {
-      $('gymExercise').value = name;
-      $('gymExercise').focus();
+    window.addRoutineDay = () => {
+      const idx = customRoutines.length + 1;
+      const newDay = {
+        id: 'dia-' + Date.now(),
+        nombre: `Día ${idx}`,
+        ejercicios: []
+      };
+      customRoutines.push(newDay);
+      activeRoutineDayId = newDay.id;
+      saveRoutines();
+      renderRoutinesUI();
+      showToast(`📅 ${newDay.nombre} creado`);
     };
+
+    window.renameRoutineDay = (dayId, newName) => {
+      const day = customRoutines.find((d) => d.id === dayId);
+      if (!day) return;
+      day.nombre = newName;
+      saveRoutines();
+      renderRoutineDayChips();
+    };
+
+    window.deleteRoutineDay = (dayId) => {
+      if (customRoutines.length <= 1) {
+        return showToast('Debe quedar al menos 1 día de rutina');
+      }
+      customRoutines = customRoutines.filter((d) => d.id !== dayId);
+      activeRoutineDayId = customRoutines[0].id;
+      saveRoutines();
+      renderRoutinesUI();
+      showToast('🗑️ Día eliminado');
+    };
+
+    window.addExerciseToDay = (dayId) => {
+      const day = customRoutines.find((d) => d.id === dayId);
+      if (!day) return;
+      const nameEl = $('newRutExName');
+      const setsEl = $('newRutExSets');
+      const repsEl = $('newRutExReps');
+      const weightEl = $('newRutExWeight');
+
+      const nombre = (nameEl?.value || '').trim();
+      if (!nombre) return showToast('Escribe el nombre del ejercicio');
+
+      day.ejercicios.push({
+        id: Date.now(),
+        nombre,
+        series: Number(setsEl?.value) || 3,
+        reps: String(repsEl?.value || '10').trim() || '10',
+        peso: Number(weightEl?.value) || 0
+      });
+      saveRoutines();
+      renderRoutinesUI();
+      showToast(`➕ ${nombre} añadido a ${day.nombre}`);
+    };
+
+    window.updateDayExercise = (dayId, ejId, field, value) => {
+      const day = customRoutines.find((d) => d.id === dayId);
+      const ej = day?.ejercicios.find((e) => e.id === ejId);
+      if (!ej) return;
+      if (field === 'nombre') ej.nombre = value;
+      else if (field === 'series') ej.series = Math.max(1, Number(value) || 1);
+      else if (field === 'reps') ej.reps = value;
+      else if (field === 'peso') ej.peso = Math.max(0, Number(value) || 0);
+      saveRoutines();
+    };
+
+    window.deleteDayExercise = (dayId, ejId) => {
+      const day = customRoutines.find((d) => d.id === dayId);
+      if (!day) return;
+      day.ejercicios = day.ejercicios.filter((e) => e.id !== ejId);
+      saveRoutines();
+      renderRoutinesUI();
+    };
+
+    window.logDayExerciseToHistory = (dayId, ejId) => {
+      const day = customRoutines.find((d) => d.id === dayId);
+      const ej = day?.ejercicios.find((e) => e.id === ejId);
+      if (!ej || !ej.nombre.trim()) return;
+      const sets = Number(ej.series) || 1;
+      const repsNum = parseInt(String(ej.reps).match(/\d+/)?.[0] || '10', 10) || 10;
+      const weight = Number(ej.peso) || 0;
+      const oneRM = Math.round(weight * (1 + repsNum / 30));
+      const vol = Math.round(sets * repsNum * weight);
+      gymLogs.unshift({
+        id: Date.now(),
+        date: new Date().toLocaleDateString('es-ES', { day: '2-digit', month: 'short' }),
+        ex: `${ej.nombre.trim()} (${day.nombre})`,
+        sets,
+        reps: repsNum,
+        weight,
+        oneRM,
+        vol
+      });
+      saveGym();
+      renderGymLogs();
+      showToast(`💪 Registrado: ${ej.nombre.trim()} (${sets}×${ej.reps} · ${weight}kg)`);
+    };
+
+    function renderRoutineDayChips() {
+      $('routineDayChips').innerHTML = customRoutines.map((d) => `
+        <button class="chip ${d.id === activeRoutineDayId ? 'active-indigo' : ''}" onclick="selectRoutineDay('${d.id}')">
+          ${d.nombre} (${d.ejercicios.length})
+        </button>
+      `).join('');
+    }
+
+    function renderRoutinesUI() {
+      renderRoutineDayChips();
+      const day = getActiveRoutineDay();
+
+      const exsHtml = day.ejercicios.length
+        ? day.ejercicios.map((ej) => `
+            <div class="routine-ex-card">
+              <div class="routine-row-grid">
+                <input class="input rut-ej-input" style="padding:8px 10px; font-size:0.84rem; font-weight:700;" type="text" value="${ej.nombre.replace(/"/g, '&quot;')}" onchange="updateDayExercise('${day.id}', ${ej.id}, 'nombre', this.value)" placeholder="Ejercicio" />
+                <input class="input" style="padding:8px 8px; font-size:0.82rem;" type="number" min="1" value="${ej.series}" onchange="updateDayExercise('${day.id}', ${ej.id}, 'series', this.value)" title="Series" placeholder="Series" />
+                <input class="input" style="padding:8px 8px; font-size:0.82rem;" type="text" value="${String(ej.reps).replace(/"/g, '&quot;')}" onchange="updateDayExercise('${day.id}', ${ej.id}, 'reps', this.value)" title="Repeticiones" placeholder="Reps" />
+                <input class="input" style="padding:8px 8px; font-size:0.82rem;" type="number" step="0.5" min="0" value="${ej.peso}" onchange="updateDayExercise('${day.id}', ${ej.id}, 'peso', this.value)" title="Peso (kg)" placeholder="Kg" />
+                <button class="btn btn-sm btn-danger rut-del-btn" onclick="deleteDayExercise('${day.id}', ${ej.id})" title="Quitar ejercicio">✕</button>
+              </div>
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-top:7px; font-size:0.74rem; color:var(--muted);">
+                <span><b>${ej.series}</b> series · <b>${ej.reps}</b> reps · <b>${ej.peso} kg</b></span>
+                <button class="btn btn-sm btn-primary" style="padding:5px 10px; font-size:0.74rem;" onclick="logDayExerciseToHistory('${day.id}', ${ej.id})">✓ Registrar serie</button>
+              </div>
+            </div>
+          `).join('')
+        : `<div class="empty-state" style="padding:14px;">Este día aún no tiene ejercicios. Añade el primero abajo.</div>`;
+
+      $('customRoutineEditor').innerHTML = `
+        <div style="display:flex; gap:8px; align-items:center; margin-bottom:8px;">
+          <input class="input" style="padding:8px 11px; font-size:0.86rem; font-weight:700;" type="text" value="${day.nombre.replace(/"/g, '&quot;')}" onchange="renameRoutineDay('${day.id}', this.value)" placeholder="Nombre del día (ej. Día 1 - Pierna)" />
+          ${customRoutines.length > 1 ? `<button class="btn btn-sm btn-danger" onclick="deleteRoutineDay('${day.id}')" title="Borrar día">🗑️</button>` : ''}
+        </div>
+        ${exsHtml}
+        <div style="margin-top:10px; padding-top:10px; border-top:1px dashed var(--border);">
+          <div style="font-size:0.76rem; font-weight:700; color:var(--muted); margin-bottom:6px;">Añadir ejercicio a ${day.nombre}:</div>
+          <div class="routine-row-grid">
+            <input id="newRutExName" class="input rut-ej-input" style="padding:8px 10px; font-size:0.84rem;" type="text" list="exerciseSuggestions" placeholder="Ejercicio (ej. Press banca)" />
+            <input id="newRutExSets" class="input" style="padding:8px 8px; font-size:0.82rem;" type="number" min="1" value="4" placeholder="Series" />
+            <input id="newRutExReps" class="input" style="padding:8px 8px; font-size:0.82rem;" type="text" value="10" placeholder="Reps" />
+            <input id="newRutExWeight" class="input" style="padding:8px 8px; font-size:0.82rem;" type="number" step="0.5" min="0" value="40" placeholder="Kg" />
+            <button class="btn btn-sm btn-primary rut-del-btn" onclick="addExerciseToDay('${day.id}')">+ Añadir</button>
+          </div>
+        </div>
+      `;
+    }
 
     $('btnAddGym').addEventListener('click', () => {
       const ex = $('gymExercise').value.trim();
@@ -1114,6 +1346,7 @@ const data = await resp.json();
     // =========================================================================
     updateCartBadges();
     renderWeeklyPlan();
+    renderRoutinesUI();
     renderGymLogs();
     calcMacros();
     cargarOfertas();
