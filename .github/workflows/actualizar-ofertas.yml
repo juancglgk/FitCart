@@ -64,13 +64,21 @@ jobs:
           MAX_PAGINAS_POR_FOLLETO: "45"
         run: python -u scraper.py
 
-      - name: Verificar ofertas.json generado
+      - name: Verificar JSON generado
         run: |
           if [ ! -f ofertas.json ]; then
-            echo "❌ Error: scraper.py no generó ofertas.json"
+            echo "❌ No se generó ofertas.json"
             exit 1
           fi
-          python -c "import json; d=json.load(open('ofertas.json', encoding='utf-8')); print(f'✅ Total ofertas: {len(d)} | Lidl: {sum(1 for x in d if x.get("super")=="Lidl")} | DIA: {sum(1 for x in d if x.get("super")=="DIA")}')"
+          python - << 'EOF'
+          import json
+          with open("ofertas.json", encoding="utf-8") as f:
+              data = json.load(f)
+          lidl = sum(1 for x in data if x.get("super") == "Lidl")
+          dia = sum(1 for x in data if x.get("super") == "DIA")
+          print(f"✅ JSON válido: {len(data)} ofertas totales (Lidl: {lidl}, DIA: {dia})")
+          assert len(data) > 0, "ofertas.json está vacío"
+          EOF
 
       - name: Guardar y publicar ofertas.json si hubo cambios
         run: |
