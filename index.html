@@ -616,9 +616,9 @@
     async function cargarOfertas(forceMsg = false) {
       $('syncStatus').textContent = 'Sincronizando folletos...';
       try {
-        const res = await fetch('./ofertas.json?t=' + Date.now(), { cache: 'no-store' });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const data = await res.json();
+        const resp = await fetch(`./ofertas.json?v=${Date.now()}`, { cache: 'no-store' });
+if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+const data = await resp.json();
         ofertas = Array.isArray(data) ? data : (data.ofertas || []);
         const fechaAct = ofertas.find((o) => o.actualizado)?.actualizado || '';
         $('syncStatus').textContent = fechaAct
