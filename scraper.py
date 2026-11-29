@@ -1,21 +1,19 @@
 #!/usr/bin/env python3
 """
-FitCart España — Scraper Automático Multi-Folleto (Lidl ES + DIA ES) v4.1
-Mejoras aplicadas:
-- Logs en tiempo real (line_buffering=True) para GitHub Actions
-- Rotación automática (round-robin) entre modelos activos de Groq para sumar cuotas TPM
-- Deduplicación de folletos de Lidl por título y URL de PDF (evita descargar el mismo catálogo 3 veces)
-- Timeout en cliente Groq y en OCR de Tesseract (dpi=130) para evitar bloqueos silenciosos
-- Pre-filtrado rápido local de páginas sin precios o de bazar antes de llamar a Groq
+FitCart España — Scraper Automático Multi-Folleto (DIA ES + Lidl ES) v4.2
+- Prioriza DIA ES y deduplica PDFs por huella MD5
+- Filtra únicamente folletos activos o futuros (descarta pasados)
+- Agrupa páginas de 2 en 2 y rota modelos Groq para maximizar cuota TPM/TPD
+- Logs en tiempo real con flush=True para GitHub Actions
 """
 
 import asyncio
+import hashlib
 import json
 import os
 import re
 import sys
 import time
-import hashlib
 from datetime import date, timedelta
 from urllib.parse import parse_qs, urljoin, urlparse
 
@@ -34,14 +32,16 @@ except Exception:
 
 # Configuración (sobrescribible con variables de entorno en GitHub Actions)
 MODELO_PREFERIDO = os.environ.get("GROQ_MODEL", "openai/gpt-oss-20b")
-PAUSA_ENTRE_PAGINAS_SEG = float(os.environ.get("PAUSA_PAGINAS_SEG", "5.0"))
+PAUSA_ENTRE_PAGINAS_SEG = float(os.environ.get("PAUSA_PAGINAS_SEG", "4.0"))
 URL_TIENDA_DIA = os.environ.get(
     "URL_TIENDA_DIA",
     "https://www.dia.es/tiendas/buscador-folletos/madrid/madrid/28017/9870",
 )
-MAX_FOLLETOS_POR_SUPER = int(os.environ.get("MAX_FOLLETOS_POR_SUPER", "3"))
-MAX_PAGINAS_POR_FOLLETO = int(os.environ.get("MAX_PAGINAS_POR_FOLLETO", "45"))
+MAX_FOLLETOS_POR_SUPER = int(os.environ.get("MAX_FOLLETOS_POR_SUPER", "2"))
+MAX_PAGINAS_POR_FOLLETO = int(os.environ.get("MAX_PAGINAS_POR_FOLLETO", "100"))
 HOY_ISO = date.today().isoformat()
+
+MODELOS_TPD_AGOTADOS = set()
 
 
 def limpiar_precio(valor) -> float:
@@ -225,8 +225,6 @@ def extraer_json_robusto(texto: str) -> dict:
                 continue
     return {"ofertas": []}
 
-MODELOS_TPD_AGOTADOS = set()
-
 
 def obtener_lista_modelos_groq(client: Groq, preferido: str) -> list:
     excluidos = (
@@ -249,7 +247,7 @@ def obtener_lista_modelos_groq(client: Groq, preferido: str) -> list:
             and m.id not in MODELOS_TPD_AGOTADOS
         ]
     except Exception as e:
-        print(f"⚠️ No se pudo listar modelos Groq ({e}); usando lista por defecto.")
+        print(f"⚠️ No se pudo listar modelos Groq ({e}); usando lista por defecto.", flush=True)
         disponibles = ["openai/gpt-oss-20b", "openai/gpt-oss-120b", "qwen/qwen3.8-27b"]
 
     seleccion = []
@@ -264,7 +262,6 @@ def obtener_lista_modelos_groq(client: Groq, preferido: str) -> list:
             seleccion.append(m)
 
     return seleccion[:8]
-
 
 
 def ordenar_ofertas(ofertas: list) -> list:
@@ -301,14 +298,14 @@ def procesar_pdf_con_groq(
     max_paginas: int = MAX_PAGINAS_POR_FOLLETO,
 ) -> list:
     total_pags = min(max_paginas, len(doc))
-    print(f"[{supermercado}] '{folleto_nombre}' ({len(doc)} págs) -> analizando hasta {total_pags} págs...")
+    print(f"[{supermercado}] '{folleto_nombre}' ({len(doc)} págs) -> analizando hasta {total_pags} págs...", flush=True)
 
     client = Groq(api_key=api_key, timeout=30.0, max_retries=0)
     modelos_activos = obtener_lista_modelos_groq(client, MODELO_PREFERIDO)
-    print(f"   🤖 Modelos Groq en rotación: {modelos_activos}")
+    print(f"   🤖 Modelos Groq en rotación: {modelos_activos}", flush=True)
 
     if not modelos_activos:
-        print("   ⛔ Sin modelos Groq con cuota diaria disponible.")
+        print("   ⛔ Sin modelos Groq con cuota diaria disponible.", flush=True)
         return []
 
     nombre_socio = "Lidl Plus" if supermercado == "Lidl" else "Club DIA"
@@ -316,7 +313,6 @@ def procesar_pdf_con_groq(
     saltadas = 0
     paginas_validas = []
 
-    # 1) Extraer texto/OCR y filtrar páginas de alimentación
     for i in range(total_pags):
         texto_nativo = doc[i].get_text().strip()
         if len(texto_nativo) > 250:
@@ -335,11 +331,10 @@ def procesar_pdf_con_groq(
             continue
         paginas_validas.append((i + 1, txt[:2200]))
 
-    # 2) Enviar de 2 en 2 páginas para reducir a la mitad el gasto de tokens
     turno_modelo = 0
     for idx_lote in range(0, len(paginas_validas), 2):
         if not modelos_activos:
-            print("   ⛔ Todos los modelos Groq agotaron cuota diaria. Deteniendo este folleto.")
+            print("   ⛔ Todos los modelos Groq agotaron cuota diaria. Deteniendo este folleto.", flush=True)
             break
 
         lote = paginas_validas[idx_lote : idx_lote + 2]
@@ -368,7 +363,7 @@ JSON exacto:
                 break
             modelo_actual = modelos_activos[(turno_modelo + intento) % len(modelos_activos)]
             try:
-                print(f"   [{supermercado} | {folleto_nombre[:18]}] Pág {etiqueta_pags}/{total_pags} ({modelo_actual})...")
+                print(f"   [{supermercado} | {folleto_nombre[:18]}] Pág {etiqueta_pags}/{total_pags} ({modelo_actual})...", flush=True)
                 kwargs = dict(
                     model=modelo_actual,
                     messages=[{"role": "user", "content": prompt}],
@@ -388,20 +383,20 @@ JSON exacto:
             except RateLimitError as rl_err:
                 msg_err = str(rl_err).lower()
                 if "tokens per day" in msg_err or "tpd" in msg_err:
-                    print(f"   🔄 Cuota diaria (TPD) agotada en {modelo_actual}. Retirándolo.")
+                    print(f"   🔄 Cuota diaria (TPD) agotada en {modelo_actual}. Retirándolo.", flush=True)
                     MODELOS_TPD_AGOTADOS.add(modelo_actual)
                     modelos_activos.remove(modelo_actual)
                     time.sleep(2)
                 elif len(modelos_activos) > 1:
-                    print(f"   ⏳ RateLimit temporal en {modelo_actual}. Siguiente modelo en 3s...")
+                    print(f"   ⏳ RateLimit temporal en {modelo_actual}. Siguiente modelo en 3s...", flush=True)
                     time.sleep(3)
                 else:
                     espera = min(25, 10 * (intento + 1))
-                    print(f"   ⏳ RateLimit temporal en {modelo_actual}. Esperando {espera}s...")
+                    print(f"   ⏳ RateLimit temporal en {modelo_actual}. Esperando {espera}s...", flush=True)
                     time.sleep(espera)
 
             except Exception as exc:
-                print(f"   ⚠️ Error Groq en pág {etiqueta_pags} ({modelo_actual}): {exc}")
+                print(f"   ⚠️ Error Groq en pág {etiqueta_pags} ({modelo_actual}): {exc}", flush=True)
                 time.sleep(3)
 
         turno_modelo += 1
@@ -449,7 +444,7 @@ JSON exacto:
         if idx_lote + 2 < len(paginas_validas) and PAUSA_ENTRE_PAGINAS_SEG > 0:
             time.sleep(PAUSA_ENTRE_PAGINAS_SEG)
 
-    print(f"   [{supermercado}] '{folleto_nombre}': {len(resultados)} ofertas extraídas ({saltadas} págs saltadas).")
+    print(f"   [{supermercado}] '{folleto_nombre}': {len(resultados)} ofertas extraídas ({saltadas} págs saltadas).", flush=True)
     return deduplicar_ofertas(resultados)
 
 
@@ -464,6 +459,16 @@ def deduplicar_pdfs(folletos: list) -> list:
     return unicos
 
 
+def fecha_en_rango(f_ini_str: str, f_fin_str: str) -> bool:
+    """Devuelve True si el folleto está activo hoy o es futuro (descarta folletos ya pasados)."""
+    hoy = date.today()
+    try:
+        fin = date.fromisoformat(f_fin_str[:10]) if f_fin_str else hoy + timedelta(days=7)
+        return fin >= hoy
+    except Exception:
+        return True
+
+
 def obtener_folletos_lidl_es() -> list:
     session = cffi_requests.Session(impersonate="chrome124")
     urls_overview = [
@@ -473,16 +478,16 @@ def obtener_folletos_lidl_es() -> list:
     data = None
     for url_ov in urls_overview:
         try:
-            print(f"[Lidl] Consultando API Schwarz: {url_ov}")
+            print(f"[Lidl] Consultando API Schwarz: {url_ov}", flush=True)
             resp = session.get(url_ov, timeout=25)
             if resp.status_code == 200:
                 data = resp.json()
                 break
         except Exception as e:
-            print(f"   [Lidl] Reintento overview: {e}")
+            print(f"   [Lidl] Reintento overview: {e}", flush=True)
 
     if not data:
-        print("⚠️ [Lidl] No se pudo obtener el listado de folletos.")
+        print("⚠️ [Lidl] No se pudo obtener el listado de folletos.", flush=True)
         return []
 
     flyers = []
@@ -537,14 +542,14 @@ def obtener_folletos_lidl_es() -> list:
             titulos_vistos.add(titulo.lower())
 
             validez = f"Del {f_ini} al {f_fin}" if (f_ini and f_fin) else "Folleto activo Lidl"
-            print(f"[Lidl] Descargando: '{titulo}' ({validez})...")
+            print(f"[Lidl] Descargando: '{titulo}' ({validez})...", flush=True)
             pdf_bytes = session.get(pdf_url, timeout=60).content
             if pdf_bytes[:4] == b"%PDF":
                 folletos_descargados.append((titulo, validez, pdf_bytes))
             if len(folletos_descargados) >= MAX_FOLLETOS_POR_SUPER:
                 break
         except Exception as e:
-            print(f"   [Lidl] Aviso en folleto {slug}: {e}")
+            print(f"   [Lidl] Aviso en folleto {slug}: {e}", flush=True)
 
     return folletos_descargados
 
@@ -553,19 +558,22 @@ def obtener_folletos_dia_http(url_tienda: str) -> list:
     session = cffi_requests.Session(impersonate="chrome124")
     urls_a_probar = [
         url_tienda,
+        "https://www.dia.es/tiendas/buscador-folletos/madrid/madrid/28008/18161",
         url_tienda.replace("www.dia.es/tiendas/", "tutienda.dia.es/"),
         "https://www.dia.es/folleto",
-        "https://folletosdia.es/",
     ]
     pdfs_vistos = set()
     folletos = []
 
     for u in urls_a_probar:
         try:
+            print(f"[DIA HTTP] Consultando: {u}", flush=True)
             r = session.get(u, timeout=20)
+            print(f"   [DIA HTTP] Status {r.status_code} ({len(r.text)} bytes)", flush=True)
             if r.status_code != 200:
                 continue
-            html = r.text
+
+            html = r.text.replace("\\/", "/")
             m_fecha = re.search(
                 r"(Del\s+\d{1,2}\s+[a-zA-Z]+\s+al\s+\d{1,2}\s+[a-zA-Z]+|Válido\s+del\s+[^<\n]{5,35})",
                 html,
@@ -574,39 +582,50 @@ def obtener_folletos_dia_http(url_tienda: str) -> list:
             validez = m_fecha.group(1).strip() if m_fecha else "Folleto activo DIA"
 
             patrones = [
-                r'(https?://[^"\'\s<>]*folletosdia\.es[^"\'\s<>]*\.pdf)',
-                r'href=["\']([^"\']*folleto-pdf/\d+[^"\']*)["\']',
-                r'(https?://[^"\'\s<>]+\.pdf)',
+                r'(https?://[^"\'\s<>\\]*folletosdia\.es[^"\'\s<>\\]*\.pdf)',
+                r'((?:https?://[^"\'\s<>\\]+)?/tiendas/download-resources/folleto-pdf/\d+)',
+                r'((?:https?://[^"\'\s<>\\]+)?/download-resources/folleto-pdf/\d+)',
+                r'(https?://[^"\'\s<>\\]+\.pdf)',
             ]
             for pat in patrones:
                 for m in re.finditer(pat, html, re.IGNORECASE):
                     pdf_url = urljoin(u, m.group(1))
-                    if pdf_url in pdfs_vistos or any(b in pdf_url.lower() for b in ["bbll", "bases", "empleo", "privacidad", "cookies"]):
+                    if pdf_url in pdfs_vistos or any(
+                        b in pdf_url.lower() for b in ["bbll", "bases", "empleo", "privacidad", "cookies", "legal"]
+                    ):
                         continue
                     pdfs_vistos.add(pdf_url)
-                    pdf_r = session.get(pdf_url, headers={"Referer": u}, timeout=35)
+                    print(f"   [DIA HTTP] Probando PDF candidato: {pdf_url}", flush=True)
+                    pdf_r = session.get(pdf_url, headers={"Referer": u}, timeout=35, allow_redirects=True)
                     if pdf_r.status_code == 200 and pdf_r.content[:4] == b"%PDF":
                         nombre = f"Folleto DIA #{len(folletos)+1}"
+                        print(f"   ✅ [DIA HTTP] Descargado '{nombre}' ({len(pdf_r.content)//1024} KB)", flush=True)
                         folletos.append((nombre, validez, pdf_r.content))
                         if len(folletos) >= MAX_FOLLETOS_POR_SUPER:
                             return folletos
         except Exception as e:
-            print(f"   [DIA HTTP] Aviso en {u}: {e}")
+            print(f"   [DIA HTTP] Aviso en {u}: {e}", flush=True)
     return folletos
 
 
 async def obtener_folletos_dia_playwright(url_tienda: str) -> list:
     if not PLAYWRIGHT_DISPONIBLE:
+        print("⚠️ [DIA Playwright] Playwright no está disponible.", flush=True)
         return []
+
     folletos = []
     vistos = set()
     urls_interceptadas = set()
     validez = "Folleto activo DIA"
 
     async with async_playwright() as p:
-        browser = await p.chromium.launch(headless=True)
+        browser = await p.chromium.launch(
+            headless=True,
+            args=["--disable-blink-features=AutomationControlled"],
+        )
         context = await browser.new_context(
-            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36",
+            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+            locale="es-ES",
             accept_downloads=True,
         )
         page = await context.new_page()
@@ -615,24 +634,33 @@ async def obtener_folletos_dia_playwright(url_tienda: str) -> list:
             u = resp.url
             ct = (resp.headers.get("content-type") or "").lower()
             if (".pdf" in u.lower() or "application/pdf" in ct or "folleto-pdf" in u.lower()) and not any(
-                b in u.lower() for b in ["bbll", "bases", "privacidad", "empleo"]
+                b in u.lower() for b in ["bbll", "bases", "privacidad", "empleo", "legal"]
             ):
                 urls_interceptadas.add(u)
 
         page.on("response", on_response)
 
-        try:
-            await page.goto(url_tienda, wait_until="domcontentloaded", timeout=35000)
-            await page.wait_for_timeout(3500)
-        except Exception as e:
-            print(f"   [DIA Playwright] Aviso al cargar página: {e}")
+        for target_url in [
+            url_tienda,
+            "https://www.dia.es/tiendas/buscador-folletos/madrid/madrid/28008/18161",
+            "https://www.dia.es/folleto",
+        ]:
+            try:
+                print(f"[DIA Playwright] Cargando: {target_url}", flush=True)
+                resp = await page.goto(target_url, wait_until="domcontentloaded", timeout=35000)
+                print(f"   [DIA Playwright] Status página: {resp.status if resp else 'N/A'}", flush=True)
+                await page.wait_for_timeout(4000)
+                if resp and resp.status == 200:
+                    break
+            except Exception as e:
+                print(f"   [DIA Playwright] Aviso al cargar {target_url}: {e}", flush=True)
 
-        for sel in ["button:has-text('Aceptar')", "button#onetrust-accept-btn-handler"]:
+        for sel in ["button#onetrust-accept-btn-handler", "button:has-text('Aceptar')"]:
             try:
                 btn = page.locator(sel).first
-                if await btn.is_visible(timeout=1500):
+                if await btn.is_visible(timeout=2000):
                     await btn.click()
-                    await page.wait_for_timeout(800)
+                    await page.wait_for_timeout(1000)
             except Exception:
                 pass
 
@@ -648,6 +676,28 @@ async def obtener_folletos_dia_playwright(url_tienda: str) -> list:
         except Exception:
             pass
 
+        botones_pdf = page.locator("a:has-text('Descargar PDF'), button:has-text('Descargar PDF'), a:has-text('Descargar folleto')")
+        total_btns = await botones_pdf.count()
+        print(f"   [DIA Playwright] Botones de descarga detectados: {total_btns}", flush=True)
+        for idx in range(min(total_btns, MAX_FOLLETOS_POR_SUPER)):
+            try:
+                el = botones_pdf.nth(idx)
+                href = await el.get_attribute("href")
+                if href:
+                    urls_interceptadas.add(urljoin(page.url, href))
+                else:
+                    async with page.expect_download(timeout=20000) as dl_info:
+                        await el.click()
+                    dl = await dl_info.value
+                    path = await dl.path()
+                    if path:
+                        with open(path, "rb") as f_pdf:
+                            body = f_pdf.read()
+                        if body[:4] == b"%PDF":
+                            folletos.append((f"Folleto DIA #{len(folletos)+1}", validez, body))
+            except Exception as e:
+                print(f"   [DIA Playwright] Aviso en botón #{idx+1}: {e}", flush=True)
+
         hrefs = await page.eval_on_selector_all(
             "a, iframe",
             "els => els.map(e => ({href: e.href || e.src || '', text: (e.innerText || '').trim()}))",
@@ -658,24 +708,24 @@ async def obtener_folletos_dia_playwright(url_tienda: str) -> list:
             if (
                 href.startswith("http")
                 and any(k in href.lower() for k in [".pdf", "folletosdia", "folleto-pdf"])
-                and not any(bad in href.lower() for bad in ["bbll", "bases", "privacidad", "empleo"])
+                and not any(bad in href.lower() for bad in ["bbll", "bases", "privacidad", "empleo", "legal"])
             ):
                 candidatos.append((href, x["text"][:40] or "Folleto DIA"))
 
+        print(f"   [DIA Playwright] URLs candidatas totales: {len(candidatos)}", flush=True)
         for href, titulo in candidatos:
-            if href in vistos:
+            if href in vistos or len(folletos) >= MAX_FOLLETOS_POR_SUPER:
                 continue
             vistos.add(href)
             try:
-                api_resp = await context.request.get(href, headers={"Referer": url_tienda}, timeout=30000)
+                api_resp = await context.request.get(href, headers={"Referer": page.url}, timeout=35000)
                 if api_resp.status == 200:
                     body = await api_resp.body()
                     if body[:4] == b"%PDF":
+                        print(f"   ✅ [DIA Playwright] Descargado PDF desde {href} ({len(body)//1024} KB)", flush=True)
                         folletos.append((titulo or f"Folleto DIA #{len(folletos)+1}", validez, body))
-                        if len(folletos) >= MAX_FOLLETOS_POR_SUPER:
-                            break
-            except Exception:
-                pass
+            except Exception as e:
+                print(f"   [DIA Playwright] Error descargando {href}: {e}", flush=True)
 
         await browser.close()
     return folletos
@@ -683,6 +733,7 @@ async def obtener_folletos_dia_playwright(url_tienda: str) -> list:
 
 def main():
     sys.stdout.reconfigure(line_buffering=True)
+    print("🚀 Iniciando FitCart Scraper (DIA + Lidl)...", flush=True)
     t0 = time.time()
     api_key = os.environ.get("GROQ_API_KEY", "").strip()
     if not api_key:
@@ -690,31 +741,31 @@ def main():
 
     todas_ofertas = []
 
-    # 1. DIA ES primero (menos páginas, asegura que siempre entre antes del límite diario)
+    # 1. DIA ES primero
     try:
         folletos_dia = obtener_folletos_dia_http(URL_TIENDA_DIA)
         if not folletos_dia:
-            print("[DIA] HTTP directo sin resultados, intentando con Playwright...")
+            print("[DIA] HTTP directo sin resultados, intentando con Playwright...", flush=True)
             folletos_dia = asyncio.run(obtener_folletos_dia_playwright(URL_TIENDA_DIA))
         folletos_dia = deduplicar_pdfs(folletos_dia)
-        print(f"[DIA] Total folletos únicos activos descargados: {len(folletos_dia)}")
+        print(f"[DIA] Total folletos únicos activos descargados: {len(folletos_dia)}", flush=True)
         for titulo, validez, pdf_bytes in folletos_dia:
             doc = pymupdf.open(stream=pdf_bytes, filetype="pdf")
             ofertas = procesar_pdf_con_groq(doc, "DIA", api_key, folleto_nombre=titulo, validez_defecto=validez)
             todas_ofertas.extend(ofertas)
     except Exception as e:
-        print(f"⚠️ Error extrayendo DIA: {e}")
+        print(f"⚠️ Error extrayendo DIA: {e}", flush=True)
 
     # 2. Lidl ES
     try:
         folletos_lidl = deduplicar_pdfs(obtener_folletos_lidl_es())
-        print(f"[Lidl] Total folletos únicos activos descargados: {len(folletos_lidl)}")
+        print(f"[Lidl] Total folletos únicos activos descargados: {len(folletos_lidl)}", flush=True)
         for titulo, validez, pdf_bytes in folletos_lidl:
             doc = pymupdf.open(stream=pdf_bytes, filetype="pdf")
             ofertas = procesar_pdf_con_groq(doc, "Lidl", api_key, folleto_nombre=titulo, validez_defecto=validez)
             todas_ofertas.extend(ofertas)
     except Exception as e:
-        print(f"⚠️ Error extrayendo Lidl: {e}")
+        print(f"⚠️ Error extrayendo Lidl: {e}", flush=True)
 
     final = deduplicar_ofertas(todas_ofertas)
     for idx, o in enumerate(final, 1):
@@ -722,7 +773,7 @@ def main():
 
     elapsed = round(time.time() - t0, 1)
     if not final:
-        print(f"⚠️ No se extrajeron ofertas nuevas en {elapsed}s; se mantiene el ofertas.json previo.")
+        print(f"⚠️ No se extrajeron ofertas nuevas en {elapsed}s; se mantiene el ofertas.json previo.", flush=True)
         return
 
     with open("ofertas.json", "w", encoding="utf-8") as f:
@@ -730,4 +781,8 @@ def main():
 
     lidl_n = sum(1 for x in final if x["super"] == "Lidl")
     dia_n = sum(1 for x in final if x["super"] == "DIA")
-    print(f"\n✅ ofertas.json actualizado en {elapsed}s con {len(final)} ofertas (Lidl: {lidl_n}, DIA: {dia_n}).")
+    print(f"\n✅ ofertas.json actualizado en {elapsed}s con {len(final)} ofertas (Lidl: {lidl_n}, DIA: {dia_n}).", flush=True)
+
+
+if __name__ == "__main__":
+    main()
