@@ -227,33 +227,51 @@ def extraer_json_robusto(texto: str) -> dict:
     return {"ofertas": []}
 
 
+MODELOS_FALLBACK_GROQ = [
+    "openai/gpt-oss-20b",
+    "openai/gpt-oss-120b",
+    "qwen/qwen3.8-27b",
+    "openai/gpt-oss-safeguard-20b",
+]
+
+MODELOS_NO_SOPORTADOS = set()
+
+
+def parsear_espera_rate_limit(err_msg: str, intento: int) -> float:
+    """Extrae segundos sugeridos en el mensaje de rate limit de Groq o aplica backoff progresivo."""
+    m = re.search(r"try again in\s+([0-9]+(?:\.[0-9]+)?)\s*(ms|s|m)", err_msg.lower())
+    if m:
+        val = float(m.group(1))
+        unit = m.group(2)
+        secs = val / 1000.0 if unit == "ms" else (val * 60.0 if unit == "m" else val)
+        return min(35.0, max(1.5, secs + 0.5))
+    return min(25.0, 3.0 * (intento + 1))
+
+
 def obtener_lista_modelos_groq(client: Groq, preferido: str) -> list:
     excluidos = (
         "whisper", "guard", "safeguard", "prompt-guard", "tts",
-        "orpheus", "playai", "allam", "embed", "vision", "audio",
+        "orpheus", "playai", "allam", "embed", "audio",
     )
-    orden_deseado = [
-        preferido,
-        "llama-3.1-8b-instant",
-        "openai/gpt-oss-20b",
-        "openai/gpt-oss-120b",
-        "qwen/qwen3.8-27b",
-        "llama-3.3-70b-versatile",
-    ]
+    orden_deseado = [preferido] + MODELOS_FALLBACK_GROQ
     try:
         disponibles = [
             m.id
             for m in client.models.list().data
             if not any(x in m.id.lower() for x in excluidos)
             and m.id not in MODELOS_TPD_AGOTADOS
+            and m.id not in MODELOS_NO_SOPORTADOS
         ]
     except Exception as e:
         print(f"⚠️ No se pudo listar modelos Groq ({e}); usando lista por defecto.", flush=True)
-        disponibles = ["openai/gpt-oss-20b", "openai/gpt-oss-120b", "qwen/qwen3.8-27b"]
+        disponibles = [
+            m for m in MODELOS_FALLBACK_GROQ
+            if m not in MODELOS_TPD_AGOTADOS and m not in MODELOS_NO_SOPORTADOS
+        ]
 
     seleccion = []
     for pref in orden_deseado:
-        if not pref:
+        if not pref or pref in MODELOS_TPD_AGOTADOS or pref in MODELOS_NO_SOPORTADOS:
             continue
         for m in disponibles:
             if pref.lower() == m.lower() and m not in seleccion:
@@ -262,7 +280,7 @@ def obtener_lista_modelos_groq(client: Groq, preferido: str) -> list:
         if m not in seleccion:
             seleccion.append(m)
 
-    return seleccion[:8]
+    return seleccion[:10]
 
 
 def ordenar_ofertas(ofertas: list) -> list:
@@ -277,7 +295,9 @@ def deduplicar_ofertas(ofertas: list) -> list:
     mapa = {}
     for o in ofertas:
         sup = str(o.get("super", "")).strip().lower()
-        clave = f"{sup}::{re.sub(r'[^a-z0-9]', '', str(o.get('producto', '')).lower())}"
+        prod_clean = re.sub(r'[^a-z0-9]', '', str(o.get('producto', '')).lower())
+        unidad_clean = re.sub(r'[^a-z0-9]', '', str(o.get('unidad', '')).lower())
+        clave = f"{sup}::{prod_clean}::{unidad_clean}"
         if not clave.endswith("::"):
             if clave not in mapa:
                 mapa[clave] = o
@@ -330,12 +350,16 @@ def procesar_pdf_con_groq(
         if not pagina_parece_alimentacion(txt):
             saltadas += 1
             continue
-        paginas_validas.append((i + 1, txt[:3200]))
+        paginas_validas.append((i + 1, txt[:5500]))
 
     turno_modelo = 0
     for idx_lote in range(0, len(paginas_validas), 2):
+        modelos_activos = [
+            m for m in modelos_activos
+            if m not in MODELOS_TPD_AGOTADOS and m not in MODELOS_NO_SOPORTADOS
+        ]
         if not modelos_activos:
-            print("   ⛔ Todos los modelos Groq agotaron cuota diaria. Deteniendo este folleto.", flush=True)
+            print("   ⛔ Todos los modelos Groq agotaron cuota diaria o no están disponibles. Deteniendo este folleto.", flush=True)
             break
 
         lote = paginas_validas[idx_lote : idx_lote + 2]
@@ -343,13 +367,14 @@ def procesar_pdf_con_groq(
         pag_ref = lote[0][0]
         bloque_texto = "\n\n".join(f"--- PÁG {num} ---\n{t}" for num, t in lote)
 
-        prompt = f"""Extrae TODOS los alimentos y bebidas de {supermercado} España ("{folleto_nombre}").
+        prompt = f"""Extrae TODOS los ALIMENTOS y bebidas de {supermercado} España ("{folleto_nombre}").
+Prioridad crítica: NO omitas alimentos sólidos (carnes, pescados, mariscos, frutas, verduras, hortalizas, lácteos, quesos, yogures, huevos, panadería, bollería, pastas, arroces, legumbres, conservas, aceites, embutidos, congelados, snacks/frutos secos). Es habitual que haya muchas bebidas, pero DEBES incluir también todos los alimentos del folleto.
 Reglas:
 - NO confundas €/kg o €/l con precioAnterior.
 - precio: precio normal envase. precioSocio: precio rebajado o {nombre_socio} (si no hay, igual a precio).
 - precioAnterior: solo si está tachado del mismo envase; si no, null.
 - precioPorKg: número €/kg o €/l si sale; si no, null. descuentoExplicito: % entero si sale (2ª ud 50% -> 25); si no, null.
-- Punto decimal (2.49). Ignora bazar/droguería/ropa/mascotas.
+- Punto decimal (2.49). Ignora SOLO bazar/hogar/limpieza/droguería/ropa/mascotas.
 - tag: "proteina"|"carbo"|"verdura"|"lacteo"|"otro".
 JSON exacto:
 {{"ofertas":[{{"producto":"Nombre marca peso","precio":2.49,"precioSocio":1.99,"precioAnterior":2.49,"precioPorKg":13.27,"descuentoExplicito":20,"unidad":"ud","tag":"proteina","validez":"{validez_defecto}"}}]}}
@@ -357,9 +382,13 @@ JSON exacto:
 {bloque_texto}"""
 
         res = ""
-        max_intentos = max(4, len(modelos_activos) + 1)
+        max_intentos = max(6, len(modelos_activos) * 2)
 
         for intento in range(max_intentos):
+            modelos_activos = [
+                m for m in modelos_activos
+                if m not in MODELOS_TPD_AGOTADOS and m not in MODELOS_NO_SOPORTADOS
+            ]
             if not modelos_activos:
                 break
             modelo_actual = modelos_activos[(turno_modelo + intento) % len(modelos_activos)]
@@ -379,28 +408,32 @@ JSON exacto:
                     raise
                 except Exception:
                     res = client.chat.completions.create(**kwargs).choices[0].message.content or ""
+                turno_modelo = (turno_modelo + intento + 1) % len(modelos_activos)
                 break
 
             except RateLimitError as rl_err:
-                msg_err = str(rl_err).lower()
-                if "tokens per day" in msg_err or "tpd" in msg_err:
+                msg_err = str(rl_err)
+                low_err = msg_err.lower()
+                if "tokens per day" in low_err or "tpd" in low_err:
                     print(f"   🔄 Cuota diaria (TPD) agotada en {modelo_actual}. Retirándolo.", flush=True)
                     MODELOS_TPD_AGOTADOS.add(modelo_actual)
-                    modelos_activos.remove(modelo_actual)
-                    time.sleep(2)
-                elif len(modelos_activos) > 1:
-                    print(f"   ⏳ RateLimit temporal en {modelo_actual}. Siguiente modelo en 3s...", flush=True)
-                    time.sleep(3)
+                    modelos_activos = [m for m in modelos_activos if m != modelo_actual]
+                    time.sleep(1.5)
                 else:
-                    espera = min(25, 10 * (intento + 1))
-                    print(f"   ⏳ RateLimit temporal en {modelo_actual}. Esperando {espera}s...", flush=True)
+                    espera = parsear_espera_rate_limit(msg_err, intento)
+                    print(f"   ⏳ RateLimit en {modelo_actual}. Rotando tras {espera:.1f}s...", flush=True)
                     time.sleep(espera)
 
             except Exception as exc:
-                print(f"   ⚠️ Error Groq en pág {etiqueta_pags} ({modelo_actual}): {exc}", flush=True)
-                time.sleep(3)
-
-        turno_modelo += 1
+                err_txt = str(exc)
+                low_exc = err_txt.lower()
+                if any(k in low_exc for k in ["model_not_found", "does not exist", "decommissioned", "404"]):
+                    print(f"   🚫 Modelo {modelo_actual} no disponible ({exc}). Marcándolo para omitir.", flush=True)
+                    MODELOS_NO_SOPORTADOS.add(modelo_actual)
+                    modelos_activos = [m for m in modelos_activos if m != modelo_actual]
+                else:
+                    print(f"   ⚠️ Error Groq en pág {etiqueta_pags} ({modelo_actual}): {exc}", flush=True)
+                    time.sleep(2.5)
 
         datos = extraer_json_robusto(res)
         for item in datos.get("ofertas", []):
@@ -754,6 +787,7 @@ def main():
             doc = pymupdf.open(stream=pdf_bytes, filetype="pdf")
             ofertas = procesar_pdf_con_groq(doc, "DIA", api_key, folleto_nombre=titulo, validez_defecto=validez)
             todas_ofertas.extend(ofertas)
+            guardar_progreso(todas_ofertas, parcial=True)
     except Exception as e:
         print(f"⚠️ Error extrayendo DIA: {e}", flush=True)
 
@@ -765,20 +799,30 @@ def main():
             doc = pymupdf.open(stream=pdf_bytes, filetype="pdf")
             ofertas = procesar_pdf_con_groq(doc, "Lidl", api_key, folleto_nombre=titulo, validez_defecto=validez)
             todas_ofertas.extend(ofertas)
+            guardar_progreso(todas_ofertas, parcial=True)
     except Exception as e:
         print(f"⚠️ Error extrayendo Lidl: {e}", flush=True)
+
+    def guardar_progreso(lista_actual: list, parcial: bool = False):
+        dedup = deduplicar_ofertas(lista_actual)
+        for idx, o in enumerate(dedup, 1):
+            o["id"] = f"ES_{o['super']}_{idx}"
+        if not dedup:
+            return False
+        with open("ofertas.json", "w", encoding="utf-8") as f:
+            json.dump(dedup, f, ensure_ascii=False, indent=2)
+        if parcial:
+            print(f"   💾 Progreso guardado en ofertas.json ({len(dedup)} ofertas acumuladas).", flush=True)
+        return True
 
     final = deduplicar_ofertas(todas_ofertas)
     for idx, o in enumerate(final, 1):
         o["id"] = f"ES_{o['super']}_{idx}"
 
     elapsed = round(time.time() - t0, 1)
-    if not final:
+    if not guardar_progreso(todas_ofertas, parcial=False):
         print(f"⚠️ No se extrajeron ofertas nuevas en {elapsed}s; se mantiene el ofertas.json previo.", flush=True)
         return
-
-    with open("ofertas.json", "w", encoding="utf-8") as f:
-        json.dump(final, f, ensure_ascii=False, indent=2)
 
     lidl_n = sum(1 for x in final if x["super"] == "Lidl")
     dia_n = sum(1 for x in final if x["super"] == "DIA")
