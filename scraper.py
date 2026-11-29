@@ -37,7 +37,7 @@ URL_TIENDA_DIA = os.environ.get(
     "URL_TIENDA_DIA",
     "https://www.dia.es/tiendas/buscador-folletos/madrid/madrid/28017/9870",
 )
-MAX_FOLLETOS_POR_SUPER = int(os.environ.get("MAX_FOLLETOS_POR_SUPER", "2"))
+MAX_FOLLETOS_POR_SUPER = int(os.environ.get("MAX_FOLLETOS_POR_SUPER", "3"))
 MAX_PAGINAS_POR_FOLLETO = int(os.environ.get("MAX_PAGINAS_POR_FOLLETO", "100"))
 HOY_ISO = date.today().isoformat()
 
@@ -111,9 +111,10 @@ def normalizar_tag(tag_raw: str, nombre_prod: str = "") -> str:
 
 def pagina_parece_alimentacion(txt: str) -> bool:
     """Filtra páginas sin precios o puramente de bazar/herramientas antes de gastar cuota Groq."""
-    if len(txt.strip()) < 45:
+    if len(txt.strip()) < 35:
         return False
-    if not re.search(r"(€|\d+[.,]\d{2})", txt):
+    # Acepta "2,49", "2.49", "€" y también precios con céntimos separados por espacio ("2 49")
+    if not re.search(r"(€|\d+[.,]\d{2}|\b\d{1,2}\s+\d{2}\b)", txt):
         return False
     low = txt.lower()
     palabras_bazar = [
@@ -127,7 +128,7 @@ def pagina_parece_alimentacion(txt: str) -> bool:
         "fruta", "verdura", "pescado", "carne", "arroz", "pasta", "café", "cafe",
         "agua", "cerveza", "vino", "galleta", "chocolate", "huevo", "patata",
         "salmón", "salmon", "merluza", "lomo", "filete", "fresco", "congelado",
-        "unidad", "pack", "2ª unidad", "descuento", "ahorra",
+        "unidad", "pack", "2ª unidad", "descuento", "ahorra", "club dia",
     ]
     hits_bazar = sum(1 for w in palabras_bazar if w in low)
     hits_comida = sum(1 for w in palabras_comida if w in low)
@@ -318,10 +319,10 @@ def procesar_pdf_con_groq(
         if len(texto_nativo) > 250:
             txt = texto_nativo
         else:
-            pix = doc[i].get_pixmap(dpi=130)
+            pix = doc[i].get_pixmap(dpi=170)
             img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
             try:
-                txt = pytesseract.image_to_string(img, lang="spa", config="--psm 6", timeout=15)
+                txt = pytesseract.image_to_string(img, lang="spa", config="--psm 6", timeout=20)
             except RuntimeError:
                 saltadas += 1
                 continue
@@ -329,7 +330,7 @@ def procesar_pdf_con_groq(
         if not pagina_parece_alimentacion(txt):
             saltadas += 1
             continue
-        paginas_validas.append((i + 1, txt[:2200]))
+        paginas_validas.append((i + 1, txt[:3200]))
 
     turno_modelo = 0
     for idx_lote in range(0, len(paginas_validas), 2):
@@ -368,7 +369,7 @@ JSON exacto:
                     model=modelo_actual,
                     messages=[{"role": "user", "content": prompt}],
                     temperature=0.05,
-                    max_tokens=1800,
+                    max_tokens=4096,
                 )
                 try:
                     res = client.chat.completions.create(
