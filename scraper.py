@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-FitCart España — Scraper Automático Multi-Folleto (DIA ES + Lidl ES) v4.2
+FitCart España — Scraper Automático Multi-Folleto (DIA ES + Lidl ES) v4.3
 - Prioriza DIA ES y deduplica PDFs por huella MD5
-- Filtra únicamente folletos activos o futuros (descarta pasados)
-- Agrupa páginas de 2 en 2 y rota modelos Groq para maximizar cuota TPM/TPD
-- Logs en tiempo real con flush=True para GitHub Actions
+- Extracción híbrida (texto nativo + OCR 210 DPI) cuando el PDF de DIA tiene precios en imagen
+- Rescate robusto de JSON (soporta respuestas largas o truncadas de modelos razonadores)
+- Guardado incremental tras cada folleto para no perder avances
 """
 
 import asyncio
@@ -31,7 +31,7 @@ except Exception:
 
 
 # Configuración (sobrescribible con variables de entorno en GitHub Actions)
-MODELO_PREFERIDO = os.environ.get("GROQ_MODEL", "openai/gpt-oss-20b")
+MODELO_PREFERIDO = os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile")
 PAUSA_ENTRE_PAGINAS_SEG = float(os.environ.get("PAUSA_PAGINAS_SEG", "4.0"))
 URL_TIENDA_DIA = os.environ.get(
     "URL_TIENDA_DIA",
@@ -42,6 +42,16 @@ MAX_PAGINAS_POR_FOLLETO = int(os.environ.get("MAX_PAGINAS_POR_FOLLETO", "100"))
 HOY_ISO = date.today().isoformat()
 
 MODELOS_TPD_AGOTADOS = set()
+MODELOS_NO_SOPORTADOS = set()
+
+MODELOS_FALLBACK_GROQ = [
+    "llama-3.3-70b-versatile",
+    "meta-llama/llama-4-scout-17b-16e-instruct",
+    "llama-3.1-8b-instant",
+    "openai/gpt-oss-20b",
+    "openai/gpt-oss-120b",
+    "qwen/qwen3-32b",
+]
 
 
 def limpiar_precio(valor) -> float:
@@ -76,6 +86,8 @@ def normalizar_tag(tag_raw: str, nombre_prod: str = "") -> str:
             "chipir", "salm", "boquer", "anchoa", "merluz", "bacalao", "gamba",
             "langost", "vieira", "fuet", "chorizo", "sardina", "solomillo", "pechuga",
             "hamburgues", "filete", "dorada", "lubina", "pulpo", "calamar", "tofu",
+            "albóndig", "albondig", "croqueta", "san jacobo", "nugget", "mortadela",
+            "salchich", "bacon", "beicon", "panceta", "costilla", "chuleta", "entrecot",
         ]
     ):
         return "proteina"
@@ -85,6 +97,7 @@ def normalizar_tag(tag_raw: str, nombre_prod: str = "") -> str:
             "carb", "past", "arroz", "pan", "patat", "cereal", "avena", "harin",
             "legumb", "lentej", "garbanz", "alubia", "nacho", "macarr", "espaguet",
             "tostada", "galleta", "tortita", "quinoa", "cuscus", "cuscús", "gnocchi",
+            "pizza", "empanada", "magdalena", "bizcocho", "cruasán", "croissant",
         ]
     ):
         return "carbo"
@@ -95,6 +108,7 @@ def normalizar_tag(tag_raw: str, nombre_prod: str = "") -> str:
             "manzan", "platan", "plátan", "ceboll", "pimiento", "brocoli", "brócoli",
             "espinac", "lechug", "aguacat", "naranj", "fresa", "pepino", "zanahor",
             "calabac", "berenjen", "champi", "seta", "uva", "pera", "mandarin", "limon",
+            "melocot", "sandía", "sandia", "melón", "melon", "piña", "alcachof", "espárrag",
         ]
     ):
         return "verdura"
@@ -103,18 +117,55 @@ def normalizar_tag(tag_raw: str, nombre_prod: str = "") -> str:
         for x in [
             "lact", "queso", "lech", "yogur", "mantequ", "kefir", "kéfir",
             "reques", "cuajada", "bebida de", "almendra", "soja", "skyr", "mozzarella",
+            "nata", "batido", "flan", "natilla", "petit", "quesito", "burrata",
         ]
     ):
         return "lacteo"
     return "otro"
 
 
+def contar_precios_en_texto(txt: str) -> int:
+    # Descarta fechas (dd.mm o dd/mm/yyyy) para no confundirlas con precios tipo 30.11 €
+    sin_fechas = re.sub(r"\b(?:0?[1-9]|[12]\d|3[01])[./](?:0?[1-9]|1[0-2])(?:[./]\d{2,4})?\b", " ", txt)
+    return len(re.findall(r"(?:\d+[.,]\d{2}\s*€?|\b\d{1,2}\s*€|\b\d{1,2}\s+\d{2}\b)", sin_fechas))
+
+
+def extraer_texto_pagina(page: pymupdf.Page) -> tuple[str, str]:
+    """
+    Extrae texto híbrido de una página PDF.
+    En folletos de DIA muchas páginas tienen >250 chars de textos legales/condiciones
+    en capa nativa mientras los precios y productos van en imagen/curvas.
+    Por eso, si el texto nativo tiene pocos precios (< 3), ejecutamos también OCR.
+    """
+    texto_nativo = page.get_text("text").strip()
+    precios_nativos = contar_precios_en_texto(texto_nativo)
+
+    if len(texto_nativo) > 250 and precios_nativos >= 3:
+        return texto_nativo, "nativo"
+
+    pix = page.get_pixmap(dpi=210)
+    img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
+    txt_ocr = ""
+    for psm in ("--psm 11", "--psm 3"):
+        try:
+            candidato = pytesseract.image_to_string(img, lang="spa", config=psm, timeout=25).strip()
+            if contar_precios_en_texto(candidato) > contar_precios_en_texto(txt_ocr) or len(candidato) > len(txt_ocr) + 120:
+                txt_ocr = candidato
+            if contar_precios_en_texto(txt_ocr) >= 4:
+                break
+        except RuntimeError:
+            continue
+
+    if texto_nativo and txt_ocr:
+        return f"{texto_nativo}\n--- OCR ---\n{txt_ocr}", "nativo+ocr"
+    return (txt_ocr or texto_nativo), ("ocr" if txt_ocr else "nativo")
+
+
 def pagina_parece_alimentacion(txt: str) -> bool:
     """Filtra páginas sin precios o puramente de bazar/herramientas antes de gastar cuota Groq."""
     if len(txt.strip()) < 35:
         return False
-    # Acepta "2,49", "2.49", "€" y también precios con céntimos separados por espacio ("2 49")
-    if not re.search(r"(€|\d+[.,]\d{2}|\b\d{1,2}\s+\d{2}\b)", txt):
+    if contar_precios_en_texto(txt) == 0:
         return False
     low = txt.lower()
     palabras_bazar = [
@@ -128,7 +179,8 @@ def pagina_parece_alimentacion(txt: str) -> bool:
         "fruta", "verdura", "pescado", "carne", "arroz", "pasta", "café", "cafe",
         "agua", "cerveza", "vino", "galleta", "chocolate", "huevo", "patata",
         "salmón", "salmon", "merluza", "lomo", "filete", "fresco", "congelado",
-        "unidad", "pack", "2ª unidad", "descuento", "ahorra", "club dia",
+        "unidad", "pack", "2ª unidad", "descuento", "ahorra", "club dia", "dia",
+        "charcuter", "carnicer", "pescader", "fruter", "panader", "lácteo", "lacteo",
     ]
     hits_bazar = sum(1 for w in palabras_bazar if w in low)
     hits_comida = sum(1 for w in palabras_comida if w in low)
@@ -215,30 +267,44 @@ def validar_y_calcular_descuento(
 
 
 def extraer_json_robusto(texto: str) -> dict:
+    if not texto:
+        return {"ofertas": []}
+    limpio = re.sub(r"<think>.*?</think>", "", texto, flags=re.DOTALL).strip()
     decoder = json.JSONDecoder()
-    for idx in range(len(texto)):
-        if texto[idx] == "{":
+
+    # 1. Intento directo del objeto JSON completo
+    for idx in range(len(limpio)):
+        if limpio[idx] == "{":
             try:
-                obj, _ = decoder.raw_decode(texto[idx:])
-                if isinstance(obj, dict) and "ofertas" in obj:
+                obj, _ = decoder.raw_decode(limpio[idx:])
+                if isinstance(obj, dict) and isinstance(obj.get("ofertas"), list):
                     return obj
             except Exception:
                 continue
+
+    # 2. Rescate item por item si el JSON se truncó antes de cerrar el array
+    m_arr = re.search(r'"ofertas"\s*:\s*\[', limpio)
+    if m_arr:
+        pos = m_arr.end()
+        rescatadas = []
+        while pos < len(limpio):
+            brace = limpio.find("{", pos)
+            if brace == -1:
+                break
+            try:
+                item, end_pos = decoder.raw_decode(limpio[brace:])
+                if isinstance(item, dict) and "producto" in item:
+                    rescatadas.append(item)
+                pos = brace + end_pos
+            except Exception:
+                break
+        if rescatadas:
+            return {"ofertas": rescatadas}
+
     return {"ofertas": []}
 
 
-MODELOS_FALLBACK_GROQ = [
-    "openai/gpt-oss-20b",
-    "openai/gpt-oss-120b",
-    "qwen/qwen3.8-27b",
-    "openai/gpt-oss-safeguard-20b",
-]
-
-MODELOS_NO_SOPORTADOS = set()
-
-
 def parsear_espera_rate_limit(err_msg: str, intento: int) -> float:
-    """Extrae segundos sugeridos en el mensaje de rate limit de Groq o aplica backoff progresivo."""
     m = re.search(r"try again in\s+([0-9]+(?:\.[0-9]+)?)\s*(ms|s|m)", err_msg.lower())
     if m:
         val = float(m.group(1))
@@ -295,10 +361,10 @@ def deduplicar_ofertas(ofertas: list) -> list:
     mapa = {}
     for o in ofertas:
         sup = str(o.get("super", "")).strip().lower()
-        prod_clean = re.sub(r'[^a-z0-9]', '', str(o.get('producto', '')).lower())
-        unidad_clean = re.sub(r'[^a-z0-9]', '', str(o.get('unidad', '')).lower())
+        prod_clean = re.sub(r"[^a-z0-9]", "", str(o.get("producto", "")).lower())
+        unidad_clean = re.sub(r"[^a-z0-9]", "", str(o.get("unidad", "")).lower())
         clave = f"{sup}::{prod_clean}::{unidad_clean}"
-        if not clave.endswith("::"):
+        if prod_clean:
             if clave not in mapa:
                 mapa[clave] = o
             else:
@@ -308,6 +374,33 @@ def deduplicar_ofertas(ofertas: list) -> list:
                 ):
                     mapa[clave] = o
     return ordenar_ofertas(list(mapa.values()))
+
+
+def llamar_groq_extraccion(client: Groq, modelo: str, prompt: str) -> str:
+    kwargs = dict(
+        model=modelo,
+        messages=[{"role": "user", "content": prompt}],
+        temperature=0.05,
+        max_tokens=8192,
+    )
+    es_razonador = any(k in modelo.lower() for k in ("gpt-oss", "qwen3", "deepseek-r1"))
+    extra = {"response_format": {"type": "json_object"}}
+    if es_razonador:
+        extra["reasoning_effort"] = "low"
+
+    try:
+        return client.chat.completions.create(**kwargs, **extra).choices[0].message.content or ""
+    except RateLimitError:
+        raise
+    except Exception:
+        try:
+            return client.chat.completions.create(
+                **kwargs, response_format={"type": "json_object"}
+            ).choices[0].message.content or ""
+        except RateLimitError:
+            raise
+        except Exception:
+            return client.chat.completions.create(**kwargs).choices[0].message.content or ""
 
 
 def procesar_pdf_con_groq(
@@ -321,7 +414,7 @@ def procesar_pdf_con_groq(
     total_pags = min(max_paginas, len(doc))
     print(f"[{supermercado}] '{folleto_nombre}' ({len(doc)} págs) -> analizando hasta {total_pags} págs...", flush=True)
 
-    client = Groq(api_key=api_key, timeout=30.0, max_retries=0)
+    client = Groq(api_key=api_key, timeout=40.0, max_retries=0)
     modelos_activos = obtener_lista_modelos_groq(client, MODELO_PREFERIDO)
     print(f"   🤖 Modelos Groq en rotación: {modelos_activos}", flush=True)
 
@@ -335,22 +428,13 @@ def procesar_pdf_con_groq(
     paginas_validas = []
 
     for i in range(total_pags):
-        texto_nativo = doc[i].get_text().strip()
-        if len(texto_nativo) > 250:
-            txt = texto_nativo
-        else:
-            pix = doc[i].get_pixmap(dpi=170)
-            img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
-            try:
-                txt = pytesseract.image_to_string(img, lang="spa", config="--psm 6", timeout=20)
-            except RuntimeError:
-                saltadas += 1
-                continue
-
+        txt, fuente = extraer_texto_pagina(doc[i])
         if not pagina_parece_alimentacion(txt):
             saltadas += 1
             continue
-        paginas_validas.append((i + 1, txt[:5500]))
+        paginas_validas.append((i + 1, txt[:6000], fuente))
+
+    print(f"   📄 Páginas con productos/precios detectadas: {len(paginas_validas)}/{total_pags} ({saltadas} saltadas).", flush=True)
 
     turno_modelo = 0
     for idx_lote in range(0, len(paginas_validas), 2):
@@ -363,13 +447,14 @@ def procesar_pdf_con_groq(
             break
 
         lote = paginas_validas[idx_lote : idx_lote + 2]
-        etiqueta_pags = "+".join(str(p[0]) for p in lote)
+        etiqueta_pags = "+".join(f"{p[0]}({p[2]})" for p in lote)
         pag_ref = lote[0][0]
-        bloque_texto = "\n\n".join(f"--- PÁG {num} ---\n{t}" for num, t in lote)
+        bloque_texto = "\n\n".join(f"--- PÁG {num} ---\n{t}" for num, t, _ in lote)
 
         prompt = f"""Extrae TODOS los ALIMENTOS y bebidas de {supermercado} España ("{folleto_nombre}").
-Prioridad crítica: NO omitas alimentos sólidos (carnes, pescados, mariscos, frutas, verduras, hortalizas, lácteos, quesos, yogures, huevos, panadería, bollería, pastas, arroces, legumbres, conservas, aceites, embutidos, congelados, snacks/frutos secos). Es habitual que haya muchas bebidas, pero DEBES incluir también todos los alimentos del folleto.
+Prioridad crítica: NO omitas alimentos sólidos (carnes, pescados, mariscos, frutas, verduras, hortalizas, lácteos, quesos, yogures, huevos, panadería, bollería, pastas, arroces, legumbres, conservas, aceites, embutidos, congelados, snacks/frutos secos).
 Reglas:
+- El texto puede venir de OCR de folleto: reconstruye nombres de alimentos y precios aunque estén en líneas separadas.
 - NO confundas €/kg o €/l con precioAnterior.
 - precio: precio normal envase. precioSocio: precio rebajado o {nombre_socio} (si no hay, igual a precio).
 - precioAnterior: solo si está tachado del mismo envase; si no, null.
@@ -394,20 +479,7 @@ JSON exacto:
             modelo_actual = modelos_activos[(turno_modelo + intento) % len(modelos_activos)]
             try:
                 print(f"   [{supermercado} | {folleto_nombre[:18]}] Pág {etiqueta_pags}/{total_pags} ({modelo_actual})...", flush=True)
-                kwargs = dict(
-                    model=modelo_actual,
-                    messages=[{"role": "user", "content": prompt}],
-                    temperature=0.05,
-                    max_tokens=4096,
-                )
-                try:
-                    res = client.chat.completions.create(
-                        **kwargs, response_format={"type": "json_object"}
-                    ).choices[0].message.content or ""
-                except RateLimitError:
-                    raise
-                except Exception:
-                    res = client.chat.completions.create(**kwargs).choices[0].message.content or ""
+                res = llamar_groq_extraccion(client, modelo_actual, prompt)
                 turno_modelo = (turno_modelo + intento + 1) % len(modelos_activos)
                 break
 
@@ -436,7 +508,10 @@ JSON exacto:
                     time.sleep(2.5)
 
         datos = extraer_json_robusto(res)
-        for item in datos.get("ofertas", []):
+        items_crudos = datos.get("ofertas", [])
+        validos_lote = 0
+
+        for item in items_crudos:
             nombre = str(item.get("producto", "")).strip()
             if not nombre:
                 continue
@@ -453,6 +528,7 @@ JSON exacto:
             if not (0 < p_oferta < 250):
                 continue
 
+            validos_lote += 1
             resultados.append(
                 {
                     "id": "",
@@ -475,6 +551,8 @@ JSON exacto:
                 }
             )
 
+        print(f"      -> Respuesta: {len(res)} chars | extraídas: {validos_lote}/{len(items_crudos)}", flush=True)
+
         if idx_lote + 2 < len(paginas_validas) and PAUSA_ENTRE_PAGINAS_SEG > 0:
             time.sleep(PAUSA_ENTRE_PAGINAS_SEG)
 
@@ -494,7 +572,6 @@ def deduplicar_pdfs(folletos: list) -> list:
 
 
 def fecha_en_rango(f_ini_str: str, f_fin_str: str) -> bool:
-    """Devuelve True si el folleto está activo hoy o es futuro (descarta folletos ya pasados)."""
     hoy = date.today()
     try:
         fin = date.fromisoformat(f_fin_str[:10]) if f_fin_str else hoy + timedelta(days=7)
@@ -775,6 +852,18 @@ def main():
 
     todas_ofertas = []
 
+    def guardar_progreso(lista_actual: list, parcial: bool = False) -> bool:
+        dedup = deduplicar_ofertas(lista_actual)
+        for idx, o in enumerate(dedup, 1):
+            o["id"] = f"ES_{o['super']}_{idx}"
+        if not dedup:
+            return False
+        with open("ofertas.json", "w", encoding="utf-8") as f:
+            json.dump(dedup, f, ensure_ascii=False, indent=2)
+        if parcial:
+            print(f"   💾 Progreso guardado en ofertas.json ({len(dedup)} ofertas acumuladas).", flush=True)
+        return True
+
     # 1. DIA ES primero
     try:
         folletos_dia = obtener_folletos_dia_http(URL_TIENDA_DIA)
@@ -802,18 +891,6 @@ def main():
             guardar_progreso(todas_ofertas, parcial=True)
     except Exception as e:
         print(f"⚠️ Error extrayendo Lidl: {e}", flush=True)
-
-    def guardar_progreso(lista_actual: list, parcial: bool = False):
-        dedup = deduplicar_ofertas(lista_actual)
-        for idx, o in enumerate(dedup, 1):
-            o["id"] = f"ES_{o['super']}_{idx}"
-        if not dedup:
-            return False
-        with open("ofertas.json", "w", encoding="utf-8") as f:
-            json.dump(dedup, f, ensure_ascii=False, indent=2)
-        if parcial:
-            print(f"   💾 Progreso guardado en ofertas.json ({len(dedup)} ofertas acumuladas).", flush=True)
-        return True
 
     final = deduplicar_ofertas(todas_ofertas)
     for idx, o in enumerate(final, 1):
