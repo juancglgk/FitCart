@@ -123,7 +123,52 @@ def normalizar_tag(tag_raw: str, nombre_prod: str = "") -> str:
         return "lacteo"
     return "otro"
 
+def parsear_rango_validez(validez_str: str, ref_hoy: date | None = None) -> tuple[str | None, str | None, str]:
+    """
+    Extrae (fecha_inicio_iso, fecha_fin_iso, estadoVigencia) desde textos como:
+    - 'Del 2026-11-30 al 2026-12-06' (Lidl)
+    - 'DEL 25/11 AL 01/12' o 'Desde el lunes 30/11 hasta el 6/12' (DIA / Lidl)
+    estadoVigencia: 'activa' | 'proxima' | 'vencida'
+    """
+    hoy = ref_hoy or date.today()
+    txt = str(validez_str or "").strip()
 
+    isos = re.findall(r"\b(20\d{2}-\d{2}-\d{2})\b", txt)
+    if len(isos) >= 2:
+        try:
+            d_ini = date.fromisoformat(isos[0])
+            d_fin = date.fromisoformat(isos[1])
+            estado = "proxima" if d_ini > hoy else ("vencida" if d_fin < hoy else "activa")
+            return d_ini.isoformat(), d_fin.isoformat(), estado
+        except Exception:
+            pass
+
+    pares = re.findall(r"\b(\d{1,2})[./](\d{1,2})(?:[./](20\d{2}|\d{2}))?\b", txt)
+    if len(pares) >= 2:
+        try:
+            d1, m1, y1 = int(pares[0][0]), int(pares[0][1]), pares[0][2]
+            d2, m2, y2 = int(pares[1][0]), int(pares[1][1]), pares[1][2]
+
+            anio_ini = int(y1) + (2000 if y1 and len(y1) == 2 else 0) if y1 else hoy.year
+            if not y1:
+                if hoy.month == 1 and m1 == 12:
+                    anio_ini = hoy.year - 1
+                elif hoy.month == 12 and m1 == 1:
+                    anio_ini = hoy.year + 1
+
+            anio_fin = int(y2) + (2000 if y2 and len(y2) == 2 else 0) if y2 else anio_ini
+            if not y2 and m2 < m1:
+                anio_fin = anio_ini + 1
+
+            d_ini = date(anio_ini, m1, d1)
+            d_fin = date(anio_fin, m2, d2)
+            estado = "proxima" if d_ini > hoy else ("vencida" if d_fin < hoy else "activa")
+            return d_ini.isoformat(), d_fin.isoformat(), estado
+        except Exception:
+            pass
+
+    return None, None, "activa"
+    
 def contar_precios_en_texto(txt: str) -> int:
     # Descarta fechas (dd.mm o dd/mm/yyyy) para no confundirlas con precios tipo 30.11 €
     sin_fechas = re.sub(r"\b(?:0?[1-9]|[12]\d|3[01])[./](?:0?[1-9]|1[0-2])(?:[./]\d{2,4})?\b", " ", txt)
@@ -189,12 +234,25 @@ def pagina_parece_alimentacion(txt: str) -> bool:
     return True
 
 
-def extraer_gramos_envase(nombre: str):
-    m = re.search(r"(\d+(?:[.,]\d+)?)\s*(g|gr|ml)\b", nombre.lower())
+def extraer_gramos_envase(nombre: str) -> float | None:
+    txt = nombre.lower()
+    m_multi = re.search(r"(\d+)\s*[x×]\s*(\d+(?:[.,]\d+)?)\s*(g|gr|ml|cl|kg|l)\b", txt)
+    if m_multi:
+        cant = int(m_multi.group(1))
+        val = float(m_multi.group(2).replace(",", "."))
+        u = m_multi.group(3)
+        factor = 1000.0 if u in ("kg", "l") else (10.0 if u == "cl" else 1.0)
+        total_g = cant * val * factor
+        if 15 <= total_g <= 10000:
+            return total_g
+            m = re.search(r"(\d+(?:[.,]\d+)?)\s*(g|gr|ml|cl|kg|l)\b", txt)
     if m:
         val = float(m.group(1).replace(",", "."))
-        if 15 <= val < 950:
-            return val
+        u = m.group(2)
+        factor = 1000.0 if u in ("kg", "l") else (10.0 if u == "cl" else 1.0)
+        total_g = val * factor
+        if 15 <= total_g <= 10000:
+            return total_g
     return None
 
 
@@ -222,6 +280,8 @@ def validar_y_calcular_descuento(
         p_socio = round(p_socio / 100, 2)
     if p_ant > 120:
         p_ant = round(p_ant / 100, 2)
+    if p_kg > 120:
+        p_kg = round(p_kg / 100, 2)
 
     candidatos_validos = [x for x in [p_socio, p_base] if x > 0]
     if not candidatos_validos:
@@ -230,17 +290,37 @@ def validar_y_calcular_descuento(
     p_final = min(candidatos_validos)
     p_ref = p_ant if p_ant > p_final else (max(candidatos_validos) if len(candidatos_validos) > 1 else p_final)
 
-    if p_kg > 0 and p_ref > p_final:
-        if abs(p_ref - p_kg) / max(p_kg, 0.01) <= 0.06:
+    gramos = extraer_gramos_envase(nombre)
+    es_por_peso = unidad.lower() in ("kg", "l", "litro")
+
+    if gramos and not es_por_peso and not (900 <= gramos <= 1100):
+        factor_kg = gramos / 1000.0
+
+        # Caso 1 (Lidl Butifarra 700g): p_final tomó el valor de €/kg (p_kg) en vez del precio del envase
+        if p_kg > 0 and abs(p_final - p_kg) <= 0.08:
+            p_final = round(p_kg * factor_kg, 2)
+            if p_ref > p_final:
+                p_ref = round(p_ref * factor_kg, 2)
+
+        # Caso 2 (DIA Gambas 350g): p_final y p_kg vinieron intercambiados
+        elif p_kg > 0 and abs((p_kg / factor_kg) - p_final) / max(p_final, 0.01) <= 0.12:
+            p_final, p_kg = round(p_kg, 2), round(p_final, 2)
+            if p_ref <= p_final:
+                p_ref = p_final
+
+        # Caso 3: p_ref confundió el €/kg con precioAnterior tachado
+        if p_kg > 0 and p_ref > p_final and abs(p_ref - p_kg) / max(p_kg, 0.01) <= 0.08:
             p_ref = p_final
 
-    gramos = extraer_gramos_envase(nombre)
-    if gramos and p_ref > p_final and unidad.lower() not in ("kg", "l", "litro"):
-        precio_kg_estimado = p_final * (1000.0 / gramos)
-        if abs(p_ref - precio_kg_estimado) / max(precio_kg_estimado, 0.01) <= 0.15:
+        precio_kg_calc = round(p_final / factor_kg, 2)
+        if p_ref > p_final and abs(p_ref - precio_kg_calc) / max(precio_kg_calc, 0.01) <= 0.12:
             if p_kg <= 0:
-                p_kg = round(p_ref, 2)
+                p_kg = precio_kg_calc
             p_ref = p_final
+
+        # Normalizar precioPorKg si falta o si el OCR lo leyó mal (ej. 1654 -> 16.54)
+        if p_kg <= 0 or abs(p_kg - precio_kg_calc) / max(precio_kg_calc, 0.01) > 0.25:
+            p_kg = precio_kg_calc
 
     if p_ref > p_final:
         dto_calc = int(round(((p_ref - p_final) / p_ref) * 100))
@@ -452,20 +532,20 @@ def procesar_pdf_con_groq(
         bloque_texto = "\n\n".join(f"--- PÁG {num} ---\n{t}" for num, t, _ in lote)
 
         prompt = f"""Extrae TODOS los ALIMENTOS y bebidas de {supermercado} España ("{folleto_nombre}").
-Prioridad crítica: NO omitas alimentos sólidos (carnes, pescados, mariscos, frutas, verduras, hortalizas, lácteos, quesos, yogures, huevos, panadería, bollería, pastas, arroces, legumbres, conservas, aceites, embutidos, congelados, snacks/frutos secos).
-Reglas:
-- El texto puede venir de OCR de folleto: reconstruye nombres de alimentos y precios aunque estén en líneas separadas.
+Prioridad crítica: NO omitas alimentos sólidos (carnes, pescados, mariscos, frutas, verduras, lácteos, quesos, yogures, huevos, panadería, pastas, arroces, legumbres, conservas, aceites, embutidos, congelados).
+Reglas ESTRICTAS de precios:
+- En Lidl: líneas como "6,41 €/kg / 5,13 €/kg" son SIEMPRE precioPorKg (5.13), NUNCA el precio del envase. El precio del envase es el número grande en amarillo (ej. 3.59 y 4.49 tachado para 700 g). Si solo ves €/kg y el peso (ej. 700 g), calcula precioSocio = precioPorKg * 0.700.
+- En DIA: dentro del recuadro rojo, el número grande (ej. "5 79" -> 5.79) es el precio del envase y el pequeño de al lado (ej. "16,54 €/kg") es precioPorKg.
 - NO confundas €/kg o €/l con precioAnterior.
-- precio: precio normal envase. precioSocio: precio rebajado o {nombre_socio} (si no hay, igual a precio).
+- precio: precio normal del envase. precioSocio: precio rebajado o {nombre_socio} (si no hay, igual a precio).
 - precioAnterior: solo si está tachado del mismo envase; si no, null.
 - precioPorKg: número €/kg o €/l si sale; si no, null. descuentoExplicito: % entero si sale (2ª ud 50% -> 25); si no, null.
 - Punto decimal (2.49). Ignora SOLO bazar/hogar/limpieza/droguería/ropa/mascotas.
 - tag: "proteina"|"carbo"|"verdura"|"lacteo"|"otro".
 JSON exacto:
-{{"ofertas":[{{"producto":"Nombre marca peso","precio":2.49,"precioSocio":1.99,"precioAnterior":2.49,"precioPorKg":13.27,"descuentoExplicito":20,"unidad":"ud","tag":"proteina","validez":"{validez_defecto}"}}]}}
+{{"ofertas":[{{"producto":"Nombre marca peso","precio":4.49,"precioSocio":3.59,"precioAnterior":4.49,"precioPorKg":5.13,"descuentoExplicito":20,"unidad":"ud","tag":"proteina","validez":"{validez_defecto}"}}]}}
 
 {bloque_texto}"""
-
         res = ""
         max_intentos = max(6, len(modelos_activos) * 2)
 
@@ -529,6 +609,11 @@ JSON exacto:
                 continue
 
             validos_lote += 1
+           validez_txt = str(item.get("validez") or validez_defecto).strip()
+            f_ini_iso, f_fin_iso, estado_vig = parsear_rango_validez(validez_txt)
+            if estado_vig == "vencida":
+                continue
+
             resultados.append(
                 {
                     "id": "",
@@ -545,7 +630,10 @@ JSON exacto:
                     "unidad": unidad,
                     "tag": normalizar_tag(item.get("tag", "otro"), nombre),
                     "folleto": folleto_nombre,
-                    "validez": str(item.get("validez") or validez_defecto).strip(),
+                    "validez": validez_txt,
+                    "fechaInicio": f_ini_iso,
+                    "fechaFin": f_fin_iso,
+                    "estadoVigencia": estado_vig,
                     "pagina": pag_ref,
                     "actualizado": HOY_ISO,
                 }
