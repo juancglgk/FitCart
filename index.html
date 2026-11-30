@@ -145,6 +145,8 @@
     .b-tag { background: var(--primary-soft); color: var(--primary-dark); }
     body.dark .b-tag { color: #34d399; }
     .b-match { background: var(--accent-soft); color: var(--accent); }
+    .b-proxima { background: rgba(245, 158, 11, 0.16); color: #d97706; }
+    body.dark .b-proxima { color: #fbbf24; }
 
     .offer-title { font-size: 0.96rem; font-weight: 700; line-height: 1.28; margin-bottom: 4px; }
     .offer-meta { font-size: 0.75rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px; }
@@ -336,6 +338,12 @@
           <span>🚫 Ocultar alcohol y bebidas</span>
         </label>
         <span id="hiddenDrinksCount" style="color:var(--muted); font-size:0.74rem;"></span>
+      </div>
+
+      <div class="chips" id="vigenciaChips">
+        <button class="chip active" data-vigencia="ACTIVA">✅ Activas hoy</button>
+        <button class="chip" data-vigencia="PROXIMA">🗓️ Próxima semana</button>
+        <button class="chip" data-vigencia="ALL">Todas</button>
       </div>
 
       <div class="chips" id="superChips">
@@ -577,6 +585,7 @@
     let customRoutines = JSON.parse(localStorage.getItem('fitcart_rutinas_dias_v1') || 'null') || RUTINAS_POR_DEFECTO;
     let activeRoutineDayId = customRoutines[0]?.id || 'dia-1';
 
+    let filterVigencia = 'ACTIVA';
     let filterSuper = 'ALL';
     let filterTag = 'ALL';
     let filterMeal = 'ALL';
@@ -595,6 +604,65 @@
     function esAlcoholOBebida(oferta) {
       const texto = norm(`${oferta.producto || ''} ${oferta.unidad || ''}`);
       return REGEX_ALCOHOL_BEBIDAS.test(texto);
+    }
+
+    function obtenerEstadoVigencia(o) {
+      const hoy = new Date();
+      hoy.setHours(0, 0, 0, 0);
+
+      if (o.fechaInicio && o.fechaFin) {
+        const ini = new Date(o.fechaInicio + 'T00:00:00');
+        const fin = new Date(o.fechaFin + 'T23:59:59');
+        if (!isNaN(ini) && !isNaN(fin)) {
+          if (ini > hoy) return 'PROXIMA';
+          if (fin < hoy) return 'VENCIDA';
+          return 'ACTIVA';
+        }
+      }
+
+      const txt = `${o.validez || ''} ${o.folleto || ''}`;
+      const isos = [...txt.matchAll(/ (20\d{2}-\d{2}-\d{2}) /g)];
+      if (isos.length >= 2) {
+        const ini = new Date(isos[0][1] + 'T00:00:00');
+        const fin = new Date(isos[1][1] + 'T23:59:59');
+        if (!isNaN(ini) && !isNaN(fin)) {
+          if (ini > hoy) return 'PROXIMA';
+          if (fin < hoy) return 'VENCIDA';
+          return 'ACTIVA';
+        }
+      }
+
+      const m = [...txt.matchAll(/ (\d{1,2})[./](\d{1,2})(?:[./](20\d{2}|\d{2}))? /g)];
+      if (m.length >= 2) {
+        const d1 = Number(m[0][1]), m1 = Number(m[0][2]) - 1;
+        let y1 = m[0][3] ? (m[0][3].length === 2 ? 2000 + Number(m[0][3]) : Number(m[0][3])) : hoy.getFullYear();
+        if (!m[0][3]) {
+          if (hoy.getMonth() === 0 && m1 === 11) y1 -= 1;
+          else if (hoy.getMonth() === 11 && m1 === 0) y1 += 1;
+        }
+        const d2 = Number(m[1][1]), m2 = Number(m[1][2]) - 1;
+        let y2 = m[1][3] ? (m[1][3].length === 2 ? 2000 + Number(m[1][3]) : Number(m[1][3])) : y1;
+        if (!m[1][3] && m2 < m1) y2 += 1;
+
+        const ini = new Date(y1, m1, d1, 0, 0, 0);
+        const fin = new Date(y2, m2, d2, 23, 59, 59);
+        if (!isNaN(ini) && !isNaN(fin)) {
+          if (ini > hoy) return 'PROXIMA';
+          if (fin < hoy) return 'VENCIDA';
+          return 'ACTIVA';
+        }
+      }
+
+      return 'ACTIVA';
+    }
+
+    function getOfertasPorVigencia() {
+      return ofertas.filter((o) => {
+        const est = obtenerEstadoVigencia(o);
+        if (est === 'VENCIDA') return false;
+        if (filterVigencia !== 'ALL' && est !== filterVigencia) return false;
+        return true;
+      });
     }
 
     function showToast(msg) {
@@ -685,10 +753,13 @@
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const data = await resp.json();
         ofertas = Array.isArray(data) ? data : (data.ofertas || []);
+        const activasN = ofertas.filter((o) => obtenerEstadoVigencia(o) === 'ACTIVA').length;
+        const proximasN = ofertas.filter((o) => obtenerEstadoVigencia(o) === 'PROXIMA').length;
         const fechaAct = ofertas.find((o) => o.actualizado)?.actualizado || '';
+        const resumenVig = proximasN > 0 ? `${activasN} hoy · ${proximasN} próx.` : `${activasN} activas`;
         $('syncStatus').textContent = fechaAct
-          ? `${ofertas.length} ofertas · Act. ${fechaAct}`
-          : `${ofertas.length} ofertas activas`;
+          ? `${resumenVig} · Act. ${fechaAct}`
+          : resumenVig;
         if (forceMsg) showToast(`🔄 ${ofertas.length} ofertas actualizadas`);
       } catch (err) {
         $('syncStatus').textContent = 'Modo sin conexión (sin ofertas.json)';
@@ -708,9 +779,29 @@
       const sort = $('offerSort').value;
       const hideDrinks = $('toggleHideDrinks')?.checked ?? true;
 
+      let countActivas = 0;
+      let countProximas = 0;
+      ofertas.forEach((o) => {
+        if (hideDrinks && esAlcoholOBebida(o)) return;
+        const est = obtenerEstadoVigencia(o);
+        if (est === 'ACTIVA') countActivas++;
+        else if (est === 'PROXIMA') countProximas++;
+      });
+
+      const chipAct = $('vigenciaChips')?.querySelector('[data-vigencia="ACTIVA"]');
+      const chipProx = $('vigenciaChips')?.querySelector('[data-vigencia="PROXIMA"]');
+      const chipAll = $('vigenciaChips')?.querySelector('[data-vigencia="ALL"]');
+      if (chipAct) chipAct.textContent = `✅ Activas hoy (${countActivas})`;
+      if (chipProx) chipProx.textContent = `🗓️ Próxima semana (${countProximas})`;
+      if (chipAll) chipAll.textContent = `Todas (${countActivas + countProximas})`;
+
       let drinksHiddenCount = 0;
 
       let list = ofertas.filter((o) => {
+        const estadoVig = obtenerEstadoVigencia(o);
+        if (estadoVig === 'VENCIDA') return false;
+        if (filterVigencia !== 'ALL' && estadoVig !== filterVigencia) return false;
+
         const sup = o.super || o.supermercado || '';
         if (filterSuper !== 'ALL' && sup.toLowerCase() !== filterSuper.toLowerCase()) return false;
         if (filterTag !== 'ALL' && (o.tag || 'otro') !== filterTag) return false;
@@ -750,6 +841,8 @@
         const supCls = sup.toLowerCase() === 'lidl' ? 'b-lidl' : (sup.toLowerCase() === 'dia' ? 'b-dia' : 'b-other');
         const pNow = o.precioSocio || o.precio || 0;
         const pOld = o.precioAnterior || (o.precio > pNow ? o.precio : null);
+        const estadoVig = obtenerEstadoVigencia(o);
+        const proxHtml = estadoVig === 'PROXIMA' ? `<span class="badge b-proxima">🗓️ Próxima</span>` : '';
         const dtoHtml = o.descuentoPct > 0 ? `<span class="badge b-dto">-${o.descuentoPct}%</span>` : '';
         const kgHtml = o.precioPorKg ? `<span>⚖️ ${fmtEur(o.precioPorKg)}/kg</span>` : '';
         const valHtml = o.validez ? `<span>📅 ${o.validez}</span>` : '';
@@ -759,6 +852,7 @@
             <div class="offer-left">
               <div class="badges">
                 <span class="badge ${supCls}">${sup}</span>
+                ${proxHtml}
                 ${dtoHtml}
                 <span class="badge b-tag">${o.tag || 'otro'}</span>
               </div>
@@ -802,6 +896,14 @@
     $('offerSearch').addEventListener('input', renderOffers);
     $('offerSort').addEventListener('change', renderOffers);
     $('toggleHideDrinks').addEventListener('change', renderOffers);
+    $('vigenciaChips').addEventListener('click', (e) => {
+      const btn = e.target.closest('.chip');
+      if (!btn) return;
+      filterVigencia = btn.dataset.vigencia;
+      $('vigenciaChips').querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', c === btn));
+      renderOffers();
+      renderRecipes();
+    });
     $('superChips').addEventListener('click', (e) => {
       const btn = e.target.closest('.chip');
       if (!btn) return;
@@ -821,10 +923,11 @@
     // 100 RECETAS + MATCHING CON OFERTAS + PLAN SEMANAL
     // =========================================================================
     function matchOfertasReceta(receta) {
+      const poolOfertas = getOfertasPorVigencia();
       const matched = [];
       for (const ing of receta.ing) {
         const k = norm(ing);
-        const found = ofertas.find((o) => norm(o.producto).includes(k));
+        const found = poolOfertas.find((o) => norm(o.producto).includes(k));
         if (found) matched.push({ ing, oferta: found });
       }
       return matched;
