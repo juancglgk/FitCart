@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-FitCart España — Scraper Automático Multi-Folleto (DIA ES + Lidl ES) v4.3
+FitCart España — Scraper Automático Multi-Folleto (DIA ES + Lidl ES) v4.4
 - Prioriza DIA ES y deduplica PDFs por huella MD5
 - Extracción híbrida (texto nativo + OCR 210 DPI) cuando el PDF de DIA tiene precios en imagen
 - Rescate robusto de JSON (soporta respuestas largas o truncadas de modelos razonadores)
@@ -245,7 +245,8 @@ def extraer_gramos_envase(nombre: str) -> float | None:
         total_g = cant * val * factor
         if 15 <= total_g <= 10000:
             return total_g
-            m = re.search(r"(\d+(?:[.,]\d+)?)\s*(g|gr|ml|cl|kg|l)\b", txt)
+
+    m = re.search(r"(\d+(?:[.,]\d+)?)\s*(g|gr|ml|cl|kg|l)\b", txt)
     if m:
         val = float(m.group(1).replace(",", "."))
         u = m.group(2)
@@ -608,11 +609,12 @@ JSON exacto:
             if not (0 < p_oferta < 250):
                 continue
 
-            validos_lote += 1
-           validez_txt = str(item.get("validez") or validez_defecto).strip()
+            validez_txt = str(item.get("validez") or validez_defecto).strip()
             f_ini_iso, f_fin_iso, estado_vig = parsear_rango_validez(validez_txt)
             if estado_vig == "vencida":
                 continue
+
+            validos_lote += 1
 
             resultados.append(
                 {
